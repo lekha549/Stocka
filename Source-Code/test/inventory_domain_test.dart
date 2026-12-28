@@ -4,6 +4,7 @@ import 'package:stocka/core/error/failures.dart';
 import 'package:stocka/core/utils/currency_formatter.dart';
 import 'package:stocka/core/utils/validators.dart';
 import 'package:stocka/features/inventory/data/datasources/inventory_local_datasource.dart';
+import 'package:stocka/features/inventory/data/models/product_model.dart';
 import 'package:stocka/features/inventory/data/repositories/inventory_repository_impl.dart';
 import 'package:stocka/features/inventory/domain/entities/product.dart';
 import 'package:stocka/features/inventory/domain/entities/stock_movement.dart';
@@ -76,6 +77,30 @@ void main() {
       expect(summary.availableItems, 2);
       expect(summary.expiredCount, 1);
       expect(summary.alertCount, 1);
+    });
+
+    test('persists an attached product image path through JSON and copyWith', () {
+      final now = DateTime(2026, 12, 28);
+      final product = Product(
+        id: 'img-1',
+        name: 'Camera Module',
+        sku: 'CAM-01',
+        category: 'Electronics',
+        quantity: 12,
+        reorderLevel: 4,
+        unitPrice: 49.99,
+        unit: 'pcs',
+        location: 'Aisle B · Bin 2',
+        imagePath: 'C:\\photos\\camera.png',
+        updatedAt: now,
+      );
+
+      final model = ProductModel.fromEntity(product);
+      final restored = ProductModel.fromJson(model.toJson());
+      expect(restored.imagePath, 'C:\\photos\\camera.png');
+      expect(restored.location, 'Aisle B · Bin 2');
+      expect(product.copyWith().imagePath, 'C:\\photos\\camera.png');
+      expect(product.copyWith(clearImagePath: true).imagePath, isNull);
     });
   });
 

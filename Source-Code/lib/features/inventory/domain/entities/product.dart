@@ -26,6 +26,7 @@ class Product {
     this.location = '',
     this.notes = '',
     this.expiryDate,
+    this.imagePath,
     required this.updatedAt,
   });
 
@@ -41,6 +42,7 @@ class Product {
   final String location;
   final String notes;
   final DateTime? expiryDate;
+  final String? imagePath;
   final DateTime updatedAt;
 
   double get totalValue => quantity * unitPrice;
@@ -75,6 +77,8 @@ class Product {
     String? notes,
     DateTime? expiryDate,
     bool clearExpiryDate = false,
+    String? imagePath,
+    bool clearImagePath = false,
     DateTime? updatedAt,
   }) {
     return Product(
@@ -90,6 +94,7 @@ class Product {
       location: location ?? this.location,
       notes: notes ?? this.notes,
       expiryDate: clearExpiryDate ? null : (expiryDate ?? this.expiryDate),
+      imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }

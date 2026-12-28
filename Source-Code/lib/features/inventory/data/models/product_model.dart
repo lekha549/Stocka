@@ -15,6 +15,7 @@ class ProductModel extends Product {
     super.location,
     super.notes,
     super.expiryDate,
+    super.imagePath,
     required super.updatedAt,
   });
 
@@ -32,6 +33,7 @@ class ProductModel extends Product {
       location: product.location,
       notes: product.notes,
       expiryDate: product.expiryDate,
+      imagePath: product.imagePath,
       updatedAt: product.updatedAt,
     );
   }
@@ -52,6 +54,7 @@ class ProductModel extends Product {
       notes: (json['notes'] as String?) ?? '',
       expiryDate:
           (rawExpiry == null || rawExpiry.isEmpty) ? null : DateTime.parse(rawExpiry),
+      imagePath: json['imagePath'] as String?,
       updatedAt: DateTime.parse(json['updatedAt'] as String),
     );
   }
@@ -70,6 +73,7 @@ class ProductModel extends Product {
       'location': location,
       'notes': notes,
       'expiryDate': expiryDate?.toIso8601String(),
+      'imagePath': imagePath,
       'updatedAt': updatedAt.toIso8601String(),
     };
   }

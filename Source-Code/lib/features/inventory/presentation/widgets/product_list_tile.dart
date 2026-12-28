@@ -6,6 +6,7 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/stock_status_badge.dart';
 import '../../domain/entities/product.dart';
+import 'product_image.dart';
 
 /// Polished rounded SKU card with soft blue icon squircle, Hero animation, and quick adjust.
 class ProductListTile extends StatelessWidget {
@@ -43,25 +44,7 @@ class ProductListTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Hero(
-            tag: 'sku-icon-${product.id}',
-            child: Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: iconBg,
-                borderRadius: BorderRadius.circular(AppConstants.radiusMd + 2),
-                border: Border.all(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.14),
-                ),
-              ),
-              child: Icon(
-                iconForCategory(product.category),
-                color: theme.colorScheme.primary,
-                size: 24,
-              ),
-            ),
-          ),
+          ProductImage(product: product, size: 50),
           const SizedBox(width: AppConstants.spaceMd),
           Expanded(
             child: Column(

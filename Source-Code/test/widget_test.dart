@@ -7,6 +7,7 @@ import 'package:stocka/app/di/service_locator.dart';
 import 'package:stocka/core/constants/app_constants.dart';
 import 'package:stocka/core/constants/app_strings.dart';
 import 'package:stocka/core/widgets/stocka_logo_mark.dart';
+import 'package:stocka/features/inventory/presentation/pages/add_edit_product_page.dart';
 
 void main() {
   setUpAll(() {
@@ -292,5 +293,97 @@ void main() {
     expect(find.text('Thermal Shipping Labels'), findsOneWidget);
     expect(find.text('Heavy-Duty Packing Tape'), findsOneWidget);
     expect(find.text('USB-C Fast Charger 65W'), findsNothing);
+  });
+
+  testWidgets('Add item form saves name, category, quantity, location, expiry and image',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = await ServiceLocator.createInventoryController();
+    await controller.loadAll();
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AddEditProductPage(
+          controller: controller,
+          pickImagePath: () async => 'C:/photos/widget-item.png',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Upload Product Image'), findsOneWidget);
+    expect(find.text('Product Name *'), findsOneWidget);
+    expect(find.text('Category'), findsOneWidget);
+    expect(find.text('Quantity *'), findsOneWidget);
+    expect(find.text('Location *'), findsOneWidget);
+    expect(find.text('Expiry Date (optional)'), findsOneWidget);
+
+    await tester.tap(find.text('Upload Product Image'));
+    await tester.pumpAndSettle();
+    expect(find.text('Image attached'), findsOneWidget);
+    expect(find.text('widget-item.png'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Product Name *'),
+      'Emergency Water Pack',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'SKU *'),
+      'WTR-100',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Quantity *'),
+      '48',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Unit Price (\$) *'),
+      '2.50',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Location *'),
+      'Aisle C · Bin 7',
+    );
+
+    final categoryDropdown =
+        find.byType(DropdownButtonFormField<String>).first;
+    await tester.ensureVisible(categoryDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(categoryDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Packaging').last);
+    await tester.pumpAndSettle();
+
+    final expiryField =
+        find.widgetWithText(TextFormField, 'Expiry Date (optional)');
+    await tester.ensureVisible(expiryField);
+    await tester.tap(expiryField);
+    await tester.pumpAndSettle();
+    final okButton = find.widgetWithText(TextButton, 'OK');
+    if (okButton.evaluate().isNotEmpty) {
+      await tester.tap(okButton.last);
+      await tester.pumpAndSettle();
+    }
+
+    final createButton = find.text('Create Product');
+    await tester.ensureVisible(createButton);
+    await tester.pumpAndSettle();
+    await tester.tap(createButton);
+    await tester.pumpAndSettle();
+
+    final saved = controller.products.firstWhere(
+      (p) => p.sku == 'WTR-100',
+      orElse: () => throw StateError('Product was not saved'),
+    );
+    expect(saved.name, 'Emergency Water Pack');
+    expect(saved.category, 'Packaging');
+    expect(saved.quantity, 48);
+    expect(saved.location, 'Aisle C · Bin 7');
+    expect(saved.expiryDate, isNotNull);
+    expect(saved.imagePath, 'C:/photos/widget-item.png');
   });
 }

@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
@@ -16,10 +19,12 @@ class AddEditProductPage extends StatefulWidget {
     super.key,
     required this.controller,
     this.existingProduct,
+    this.pickImagePath,
   });
 
   final InventoryController controller;
   final Product? existingProduct;
+  final Future<String?> Function()? pickImagePath;
 
   @override
   State<AddEditProductPage> createState() => _AddEditProductPageState();
@@ -41,6 +46,7 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
   late String _category;
   late String _unit;
   DateTime? _expiryDate;
+  String? _imagePath;
   bool _saving = false;
 
   bool get _isEditing => widget.existingProduct != null;
@@ -66,6 +72,7 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
     _category = p?.category ?? AppConstants.categories.first;
     _unit = p?.unit ?? AppConstants.units.first;
     _expiryDate = p?.expiryDate;
+    _imagePath = p?.imagePath;
   }
 
   @override
@@ -101,6 +108,7 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
       location: _locationController.text.trim(),
       notes: _notesController.text.trim(),
       expiryDate: _expiryDate,
+      imagePath: _imagePath,
       updatedAt: DateTime.now(),
     );
 
@@ -146,6 +154,31 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
     }
   }
 
+  Future<void> _pickImage() async {
+    String? path;
+    try {
+      if (widget.pickImagePath != null) {
+        path = await widget.pickImagePath!();
+      } else {
+        final file = await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 85,
+          maxWidth: 1600,
+        );
+        path = file?.path;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to open the image picker.')),
+      );
+      return;
+    }
+    if (path != null && mounted) {
+      setState(() => _imagePath = path);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pad = ResponsiveLayout.horizontalPadding(context);
@@ -175,7 +208,7 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                       : Icons.add_box_rounded,
                   title: _isEditing ? 'Edit SKU Details' : 'Create a New SKU',
                   subtitle:
-                      'Keep pricing, reorder thresholds, and storage locations accurate offline.',
+                      'Add a photo, category, quantity, location, and expiry date to keep your offline catalog accurate.',
                   height: 132,
                 ),
               ),
@@ -186,6 +219,17 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                   padding: const EdgeInsets.all(AppConstants.spaceLg),
                   child: Column(
                     children: [
+                      _ImageUploadField(
+                        imagePath: _imagePath,
+                        onPick: _pickImage,
+                        onRemove: () => setState(() => _imagePath = null),
+                      ),
+                      const SizedBox(height: AppConstants.spaceLg),
+                      Divider(
+                        height: 1,
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                      const SizedBox(height: AppConstants.spaceLg),
                       TextFormField(
                         controller: _nameController,
                         textCapitalization: TextCapitalization.words,
@@ -217,13 +261,17 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               initialValue: _category,
+                              isExpanded: true,
                               decoration:
                                   const InputDecoration(labelText: 'Category'),
                               items: AppConstants.categories
                                   .map(
                                     (c) => DropdownMenuItem(
                                       value: c,
-                                      child: Text(c),
+                                      child: Text(
+                                        c,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
                                   )
                                   .toList(),
@@ -254,6 +302,7 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               initialValue: _unit,
+                              isExpanded: true,
                               decoration:
                                   const InputDecoration(labelText: 'Unit'),
                               items: AppConstants.units
@@ -322,10 +371,12 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                       TextFormField(
                         controller: _locationController,
                         decoration: const InputDecoration(
-                          labelText: 'Bin / Shelf Location (optional)',
+                          labelText: 'Location *',
                           hintText: 'e.g. Aisle A · Bin 4',
                           prefixIcon: Icon(Icons.location_on_outlined),
                         ),
+                        validator: (v) =>
+                            Validators.requiredText(v, label: 'Location'),
                       ),
                       const SizedBox(height: AppConstants.spaceMd),
                       TextFormField(
@@ -378,6 +429,159 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ImageUploadField extends StatelessWidget {
+  const _ImageUploadField({
+    required this.imagePath,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  final String? imagePath;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasImage = imagePath != null && imagePath!.isNotEmpty;
+    final fileName =
+        hasImage ? imagePath!.split(RegExp(r'[/\\]')).last : '';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Product Image',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: AppConstants.spaceSm),
+        if (!hasImage)
+          Material(
+            color: theme.colorScheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(AppConstants.radiusLg),
+            child: InkWell(
+              onTap: onPick,
+              borderRadius: BorderRadius.circular(AppConstants.radiusLg),
+              child: Container(
+                height: 128,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppConstants.radiusLg),
+                  border: Border.all(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.35),
+                    width: 1.5,
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.add_photo_alternate_outlined,
+                      size: 32,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(height: AppConstants.spaceSm),
+                    Text(
+                      'Upload Product Image',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Tap to choose a photo from your device',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.all(AppConstants.spaceMd),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(AppConstants.radiusLg),
+              border: Border.all(
+                color: theme.colorScheme.primary.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                  child: Image.file(
+                    File(imagePath!),
+                    width: 72,
+                    height: 72,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      width: 72,
+                      height: 72,
+                      color: theme.colorScheme.primaryContainer,
+                      child: Icon(
+                        Icons.image_outlined,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppConstants.spaceMd),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Image attached',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        fileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: AppConstants.spaceXs),
+                      Wrap(
+                        spacing: AppConstants.spaceSm,
+                        children: [
+                          TextButton.icon(
+                            onPressed: onPick,
+                            icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                            label: const Text('Change'),
+                          ),
+                          TextButton.icon(
+                            onPressed: onRemove,
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 16,
+                            ),
+                            label: const Text('Remove'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

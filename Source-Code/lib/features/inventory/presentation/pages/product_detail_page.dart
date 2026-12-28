@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/animated_entrance.dart';
@@ -12,6 +11,7 @@ import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/stock_status_badge.dart';
 import '../../domain/entities/stock_movement.dart';
 import '../controllers/inventory_controller.dart';
+import '../widgets/product_image.dart';
 import '../widgets/product_list_tile.dart';
 import '../widgets/stock_adjustment_sheet.dart';
 import '../widgets/stock_movement_tile.dart';
@@ -75,7 +75,6 @@ class ProductDetailPage extends StatelessWidget {
         }
 
         final theme = Theme.of(context);
-        final isDark = theme.brightness == Brightness.dark;
         final pad = ResponsiveLayout.horizontalPadding(context);
         final history = controller.movements
             .where((m) => m.productId == product.id)
@@ -127,31 +126,7 @@ class ProductDetailPage extends StatelessWidget {
                     subtitle: 'SKU ${product.sku} · ${product.location.isNotEmpty ? product.location : 'Unassigned bin'}',
                     height: 152,
                     lightOverlay: true,
-                    trailing: Hero(
-                      tag: 'sku-icon-${product.id}',
-                      child: Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? theme.colorScheme.primaryContainer
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: AppColors.lightShadow,
-                              blurRadius: 12,
-                              offset: Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          ProductListTile.iconForCategory(product.category),
-                          color: theme.colorScheme.primary,
-                          size: 28,
-                        ),
-                      ),
-                    ),
+                    trailing: ProductImage(product: product, size: 58),
                   ),
                 ),
                 const SizedBox(height: AppConstants.spaceLg),
