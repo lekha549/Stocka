@@ -204,9 +204,12 @@ void main() {
     // Switch to Safety Guide tab
     await tester.tap(find.text('Safety Guide'));
     await tester.pumpAndSettle();
-    expect(find.text('Daily Safety Checklist'), findsOneWidget);
-    expect(find.text('Safe Handling'), findsOneWidget);
+    expect(find.text('Illustrated Safety Guides'), findsOneWidget);
     expect(find.byType(Image), findsAtLeastNWidgets(1));
+    await scrollCenter(tester, find.text('Daily Safety Checklist'));
+    expect(find.text('Daily Safety Checklist'), findsOneWidget);
+    await scrollCenter(tester, find.text('Safe Handling'));
+    expect(find.text('Safe Handling'), findsOneWidget);
 
     // Switch to Profile tab
     await tester.tap(find.text('Profile'));

@@ -9,6 +9,10 @@ import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/theme_mode_button.dart';
 import '../../../inventory/presentation/controllers/inventory_controller.dart';
+import '../../domain/data/safety_guide_catalog.dart';
+import '../../domain/entities/safety_guide.dart';
+import '../widgets/safety_guide_card.dart';
+import 'safety_guide_detail_page.dart';
 
 class SafetyGuidePage extends StatefulWidget {
   const SafetyGuidePage({
@@ -59,6 +63,83 @@ class _SafetyGuidePageState extends State<SafetyGuidePage> {
     'Fire extinguisher and first-aid kit are stocked',
   ];
 
+  void _openGuide(BuildContext context, SafetyGuide guide) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SafetyGuideDetailPage(
+          guide: guide,
+          controller: widget.controller,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIllustratedGuides(BuildContext context) {
+    final theme = Theme.of(context);
+    const guides = SafetyGuideCatalog.all;
+
+    return AnimatedEntrance(
+      delayMs: 40,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionHeader(title: 'Illustrated Safety Guides'),
+          const SizedBox(height: AppConstants.spaceXs),
+          Text(
+            'Tap a topic for illustrated step-by-step scenes, do\'s and don\'ts and emergency kit lists.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppConstants.spaceMd),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 640 ? 4 : 2;
+              final illustrationHeight = columns == 4 ? 116.0 : 104.0;
+              final rows = <Widget>[];
+
+              for (var start = 0; start < guides.length; start += columns) {
+                final limit = start + columns;
+                final end = limit < guides.length ? limit : guides.length;
+                final cards = <Widget>[];
+                for (var i = start; i < end; i++) {
+                  if (i > start) {
+                    cards.add(const SizedBox(width: AppConstants.spaceMd));
+                  }
+                  final guide = guides[i];
+                  cards.add(
+                    Expanded(
+                      child: SafetyGuideCard(
+                        guide: guide,
+                        illustrationHeight: illustrationHeight,
+                        onTap: () => _openGuide(context, guide),
+                      ),
+                    ),
+                  );
+                }
+                rows.add(
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: end < guides.length
+                          ? AppConstants.spaceMd
+                          : 0,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: cards,
+                    ),
+                  ),
+                );
+              }
+
+              return Column(children: rows);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -87,10 +168,12 @@ class _SafetyGuidePageState extends State<SafetyGuidePage> {
                 icon: Icons.shield_rounded,
                 title: 'Safety Guide',
                 subtitle:
-                    'Simple warehouse habits that protect your team and your community',
+                    'Illustrated emergency guides plus everyday warehouse habits that protect your team',
                 height: 152,
               ),
             ),
+            const SizedBox(height: AppConstants.spaceXl),
+            _buildIllustratedGuides(context),
             const SizedBox(height: AppConstants.spaceXl),
             AnimatedEntrance(
               delayMs: 80,
