@@ -1,0 +1,140 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stocka/core/error/failures.dart';
+import 'package:stocka/core/utils/currency_formatter.dart';
+import 'package:stocka/core/utils/validators.dart';
+import 'package:stocka/features/inventory/data/datasources/inventory_local_datasource.dart';
+import 'package:stocka/features/inventory/data/repositories/inventory_repository_impl.dart';
+import 'package:stocka/features/inventory/domain/entities/product.dart';
+import 'package:stocka/features/inventory/domain/entities/stock_movement.dart';
+import 'package:stocka/features/inventory/domain/usecases/get_inventory_summary.dart';
+
+void main() {
+  group('Product entity & summary', () {
+    test('computes StockStatus and totalValue accurately', () {
+      final now = DateTime(2026, 12, 28);
+      final inStock = Product(
+        id: '1',
+        name: 'Item A',
+        sku: 'SKU-A',
+        category: 'Electronics',
+        quantity: 20,
+        reorderLevel: 5,
+        unitPrice: 12.5,
+        unit: 'pcs',
+        updatedAt: now,
+      );
+      final lowStock = inStock.copyWith(id: '2', quantity: 5);
+      final outStock = inStock.copyWith(id: '3', quantity: 0);
+
+      expect(inStock.status, StockStatus.inStock);
+      expect(inStock.totalValue, 250.0);
+      expect(lowStock.status, StockStatus.lowStock);
+      expect(outStock.status, StockStatus.outOfStock);
+
+      final summary = const GetInventorySummary()([inStock, lowStock, outStock]);
+      expect(summary.totalSkus, 3);
+      expect(summary.totalUnits, 25);
+      expect(summary.lowStockCount, 1);
+      expect(summary.outOfStockCount, 1);
+      expect(summary.alertCount, 2);
+      expect(summary.categoryCounts['Electronics'], 3);
+    });
+  });
+
+  group('InventoryRepositoryImpl', () {
+    late InventoryRepositoryImpl repo;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      repo = InventoryRepositoryImpl(
+        SharedPrefsInventoryLocalDataSource(prefs),
+      );
+    });
+
+    test('seeds demo data and adjusts stock with movement audit trail', () async {
+      final products = await repo.getProducts();
+      expect(products, isNotEmpty);
+
+      final target = products.firstWhere((p) => p.quantity > 5);
+      final initialQty = target.quantity;
+
+      final afterIn = await repo.adjustStock(
+        productId: target.id,
+        type: MovementType.stockIn,
+        amount: 4,
+        reason: 'Test restock',
+      );
+      expect(afterIn.quantity, initialQty + 4);
+
+      final afterOut = await repo.adjustStock(
+        productId: target.id,
+        type: MovementType.stockOut,
+        amount: 2,
+        reason: 'Test dispatch',
+      );
+      expect(afterOut.quantity, initialQty + 2);
+
+      final movements = await repo.getMovements();
+      expect(movements.first.reason, 'Test dispatch');
+      expect(movements.first.type, MovementType.stockOut);
+    });
+
+    test('prevents stock out below zero', () async {
+      final products = await repo.getProducts();
+      final target = products.first;
+      expect(
+        () => repo.adjustStock(
+          productId: target.id,
+          type: MovementType.stockOut,
+          amount: target.quantity + 100,
+        ),
+        throwsA(isA<ValidationFailure>()),
+      );
+    });
+
+    test('saves and deletes a product cleanly', () async {
+      final created = await repo.saveProduct(
+        Product(
+          id: 'custom-1',
+          name: 'Thermal Printer',
+          sku: 'PRT-900',
+          category: 'Hardware',
+          quantity: 7,
+          reorderLevel: 3,
+          unitPrice: 120.0,
+          unit: 'pcs',
+          updatedAt: DateTime(2026, 12, 28),
+        ),
+      );
+      expect(created.name, 'Thermal Printer');
+
+      var all = await repo.getProducts();
+      expect(all.any((p) => p.id == 'custom-1'), isTrue);
+
+      await repo.deleteProduct('custom-1');
+      all = await repo.getProducts();
+      expect(all.any((p) => p.id == 'custom-1'), isFalse);
+    });
+  });
+
+  group('Formatters & Validators', () {
+    test('formats currency properly', () {
+      expect(CurrencyFormatter.format(1234.5), r'$1,234.50');
+      expect(CurrencyFormatter.compact(1500), r'$1.5k');
+      expect(CurrencyFormatter.compact(2500000), r'$2.5M');
+    });
+
+    test('validates inventory input fields', () {
+      expect(Validators.requiredText(''), isNotNull);
+      expect(Validators.requiredText('SKU-1'), isNull);
+      expect(Validators.nonNegativeInt('-1'), isNotNull);
+      expect(Validators.nonNegativeInt('0'), isNull);
+      expect(Validators.positiveInt('0'), isNotNull);
+      expect(Validators.positiveInt('3'), isNull);
+      expect(Validators.nonNegativeDouble('abc'), isNotNull);
+      expect(Validators.nonNegativeDouble('9.99'), isNull);
+    });
+  });
+}
