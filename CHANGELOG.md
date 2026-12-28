@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [ed8b648] - 2026-12-28 15:54:25 IST
+
+- **Progression**: `4995e94` --> `830956a` --> `ed8b648`
+- **Old Commit Hash**: `4995e94` (changelog commit: `830956a`)
+- **New Commit Hash**: `ed8b648`
+- **Timestamp (IST)**: `2026-12-28 15:54:25 IST`
+- **Commit Message**: `feat(navigation): add Home, Inventory, Alerts, Safety Guide and Profile tabs`
+
+### Progression Summary
+Replaced the four-tab navigation shell with five Home, Inventory, Alerts, Safety Guide and Profile destinations in both NavigationBar and NavigationRail, showing a live alert count badge on Alerts.
+Added AlertsPage with expired, low-stock and out-of-stock count cards and section lists, quick ProductDetailPage and StockAdjustmentSheet actions, and routed Movement History from Dashboard and Profile instead of a tab.
+Added SafetyGuidePage with an interactive daily checklist, safe-handling guidance and emergency response notes, plus ProfilePage with account details, sign out, workspace links and app version.
+Updated AppStrings navigation labels and widget tests for the new destinations; verified flutter analyze (0 issues) and flutter test (12/12 passed).
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__15-00-00.log (1,181 bytes) is the newest log file, updated through 15:53:55 IST.
+It records typing Prompt 7 requesting button navigation for Home, Inventory, Alerts, Safety Guide and Profile followed by `then push and commit`, plus a draft of the next prompt.
+The typed Prompt 7 request matches the committed five-destination navigation bar/rail and new Alerts, Safety Guide and Profile screens.
+All Dart implementation and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [4995e94] - 2026-12-28 15:46:47 IST
 
 - **Progression**: `bf36bf9` --> `8cbf289` --> `4995e94`
