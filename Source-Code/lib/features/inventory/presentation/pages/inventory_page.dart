@@ -11,6 +11,7 @@ import '../../../../core/widgets/theme_mode_button.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
 import '../widgets/category_image_card.dart';
+import '../widgets/delete_product_dialog.dart';
 import '../widgets/inventory_filter_sheet.dart';
 import '../widgets/inventory_product_card.dart';
 import '../widgets/product_list_tile.dart';
@@ -414,6 +415,11 @@ class _InventoryPageState extends State<InventoryPage> {
       product: product,
       onTap: () => _openDetail(product),
       onEdit: () => _openEdit(product),
+      onDelete: () => DeleteProductDialog.confirmAndDelete(
+        context,
+        widget.controller,
+        product,
+      ),
       onQuickAdjust: () async {
         final updated = await StockAdjustmentSheet.show(
           context: context,

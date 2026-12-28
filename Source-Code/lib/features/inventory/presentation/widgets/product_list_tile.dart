@@ -17,12 +17,14 @@ class ProductListTile extends StatelessWidget {
     required this.onTap,
     required this.onQuickAdjust,
     this.onEdit,
+    this.onDelete,
   });
 
   final Product product;
   final VoidCallback onTap;
   final VoidCallback onQuickAdjust;
   final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   static IconData iconForCategory(String category) =>
       CategoryCatalog.iconFor(category);
@@ -82,6 +84,7 @@ class ProductListTile extends StatelessWidget {
                           color: theme.colorScheme.primary,
                           fontWeight: FontWeight.w700,
                         ),
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -115,9 +118,16 @@ class ProductListTile extends StatelessWidget {
                   if (onEdit != null) ...[
                     IconButton(
                       tooltip: 'Edit item',
+                      padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
-                      constraints:
-                          const BoxConstraints(minWidth: 34, minHeight: 34),
+                      constraints: const BoxConstraints.tightFor(
+                        width: 32,
+                        height: 32,
+                      ),
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(32, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                       icon: Icon(
                         Icons.edit_outlined,
                         size: 18,
@@ -125,14 +135,19 @@ class ProductListTile extends StatelessWidget {
                       ),
                       onPressed: onEdit,
                     ),
-                    const SizedBox(width: 2),
+                    const SizedBox(width: 4),
                   ],
                   IconButton.filledTonal(
                     tooltip: 'Adjust stock',
+                    padding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
-                    constraints:
-                        const BoxConstraints(minWidth: 36, minHeight: 36),
+                    constraints: const BoxConstraints.tightFor(
+                      width: 32,
+                      height: 32,
+                    ),
                     style: IconButton.styleFrom(
+                      minimumSize: const Size(32, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       backgroundColor: iconBg,
                       foregroundColor: theme.colorScheme.primary,
                       shape: RoundedRectangleBorder(
@@ -142,6 +157,28 @@ class ProductListTile extends StatelessWidget {
                     onPressed: onQuickAdjust,
                     icon: const Icon(Icons.swap_vert_rounded, size: 18),
                   ),
+                  if (onDelete != null) ...[
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: 'Delete item',
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 32,
+                        height: 32,
+                      ),
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(32, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: theme.colorScheme.error,
+                      ),
+                      onPressed: onDelete,
+                    ),
+                  ],
                 ],
               ),
             ],

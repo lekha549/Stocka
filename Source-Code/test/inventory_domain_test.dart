@@ -230,6 +230,26 @@ void main() {
         throwsA(isA<ValidationFailure>()),
       );
     });
+
+    test('deletes a product and keeps remaining items persisted', () async {
+      final before = await repo.getProducts();
+      final target = before.first;
+      final remainingCount = before.length - 1;
+
+      await repo.deleteProduct(target.id);
+      final after = await repo.getProducts();
+
+      expect(after.length, remainingCount);
+      expect(after.any((p) => p.id == target.id), isFalse);
+
+      repo = InventoryRepositoryImpl(
+        SharedPrefsInventoryLocalDataSource(
+          await SharedPreferences.getInstance(),
+        ),
+      );
+      final reloaded = await repo.getProducts();
+      expect(reloaded.any((p) => p.id == target.id), isFalse);
+    });
   });
 
   group('Formatters & Validators', () {

@@ -11,6 +11,8 @@ import 'package:stocka/core/widgets/stocka_logo_mark.dart';
 import 'package:stocka/features/inventory/domain/entities/product.dart';
 import 'package:stocka/features/inventory/presentation/pages/add_edit_product_page.dart';
 import 'package:stocka/features/inventory/presentation/pages/inventory_page.dart';
+import 'package:stocka/features/inventory/presentation/pages/product_detail_page.dart';
+import 'package:stocka/features/inventory/presentation/widgets/delete_product_dialog.dart';
 import 'package:stocka/features/inventory/presentation/widgets/inventory_filter_sheet.dart';
 import 'package:stocka/features/inventory/presentation/widgets/inventory_product_card.dart';
 import 'package:stocka/features/inventory/presentation/widgets/product_image.dart';
@@ -658,5 +660,89 @@ void main() {
 
     expect(controller.findById(target.id)!.name, 'Organic Food Pack');
     expect(find.text('Edit Item Details'), findsOneWidget);
+  });
+
+  testWidgets('Delete option asks confirmation and removes item on confirm',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = await ServiceLocator.createInventoryController();
+    await controller.loadAll();
+    final target = controller.products.firstWhere(
+      (p) => p.name == 'Bottled Drinking Water (24 Pack)',
+    );
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: InventoryPage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    Finder deleteIconInTile() => find.descendant(
+          of: find.widgetWithText(
+            ProductListTile,
+            'Bottled Drinking Water (24 Pack)',
+          ),
+          matching: find.byTooltip('Delete item'),
+        );
+
+    final firstDeleteIcon = deleteIconInTile();
+    await tester.ensureVisible(firstDeleteIcon);
+    await tester.pumpAndSettle();
+    await tester.tap(firstDeleteIcon);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DeleteProductDialog), findsOneWidget);
+    expect(find.text('Delete item?'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(DeleteProductDialog),
+        matching: find.text('Bottled Drinking Water (24 Pack)'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(controller.findById(target.id), isNotNull);
+    expect(find.byType(DeleteProductDialog), findsNothing);
+
+    final secondDeleteIcon = deleteIconInTile();
+    await tester.ensureVisible(secondDeleteIcon);
+    await tester.pumpAndSettle();
+    await tester.tap(secondDeleteIcon);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(controller.findById(target.id), isNull);
+    expect(find.byType(DeleteProductDialog), findsNothing);
+    expect(find.text('Deleted "Bottled Drinking Water (24 Pack)"'), findsOneWidget);
+
+    final otherName = 'Canned Food Variety Pack';
+    final otherTile = find.widgetWithText(ProductListTile, otherName);
+    await tester.ensureVisible(otherTile);
+    await tester.pumpAndSettle();
+    await tester.tap(otherTile);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete Item'), findsOneWidget);
+    await tester.ensureVisible(find.text('Delete Item'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete Item'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DeleteProductDialog), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(
+      controller.products.any((p) => p.name == otherName),
+      isFalse,
+    );
+    expect(find.byType(ProductDetailPage, skipOffstage: false), findsNothing);
   });
 }

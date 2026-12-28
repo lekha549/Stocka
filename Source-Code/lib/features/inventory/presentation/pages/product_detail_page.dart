@@ -12,6 +12,7 @@ import '../../../../core/widgets/stock_status_badge.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/stock_movement.dart';
 import '../controllers/inventory_controller.dart';
+import '../widgets/delete_product_dialog.dart';
 import '../widgets/product_image.dart';
 import '../widgets/product_list_tile.dart';
 import '../widgets/stock_adjustment_sheet.dart';
@@ -29,36 +30,14 @@ class ProductDetailPage extends StatelessWidget {
   final String productId;
   final InventoryController controller;
 
-  Future<void> _confirmDelete(BuildContext context, String name) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete product?'),
-        content: Text('Remove "$name" from your inventory list?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+  Future<void> _confirmDelete(BuildContext context, Product product) async {
+    final deleted = await DeleteProductDialog.confirmAndDelete(
+      context,
+      controller,
+      product,
     );
-
-    if (confirmed != true || !context.mounted) return;
-    final ok = await controller.deleteProduct(productId);
-    if (ok && context.mounted) {
+    if (deleted && context.mounted) {
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Deleted "$name"')),
-      );
     }
   }
 
@@ -107,7 +86,7 @@ class ProductDetailPage extends StatelessWidget {
                   Icons.delete_outline_rounded,
                   color: theme.colorScheme.error,
                 ),
-                onPressed: () => _confirmDelete(context, product.name),
+                onPressed: () => _confirmDelete(context, product),
               ),
               const SizedBox(width: AppConstants.spaceXs),
             ],
@@ -135,13 +114,41 @@ class ProductDetailPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppConstants.spaceMd),
-                OutlinedButton.icon(
-                  onPressed: () => _openEdit(context, product),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('Edit Item Details'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(46),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openEdit(context, product),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Edit Item Details'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(46),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppConstants.spaceSm),
+                    Expanded(
+                      flex: 2,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _confirmDelete(context, product),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                        ),
+                        label: const Text('Delete Item'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(46),
+                          foregroundColor: theme.colorScheme.error,
+                          side: BorderSide(
+                            color: theme.colorScheme.error.withValues(
+                              alpha: 0.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppConstants.spaceLg),
                 AnimatedEntrance(
