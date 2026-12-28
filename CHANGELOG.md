@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [4059502] - 2026-12-28 19:25:12 IST
+
+- **Progression**: `efbe117` --> `7e1f49e` --> `4059502`
+- **Old Commit Hash**: `efbe117` (changelog commit: `7e1f49e`)
+- **New Commit Hash**: `4059502`
+- **Timestamp (IST)**: `2026-12-28 19:25:12 IST`
+- **Commit Message**: `feat(inventory): add expiry alerts for expired and soon-to-expire items`
+
+### Progression Summary
+Added ExpiryAlert entity (expired / expiringSoon types with persistence) and automatic expiry sync on InventoryController that detects items expired or within the configurable warning window (7/14/30 days, default 30), raises popup notices on save crossings and escalation to expired, auto-resolves alerts when dates are extended or outside the window, and supports read, dismiss, delete pruning and demo reset without re-creating dismissed alerts.
+Added expiry warning SnackBars with View Alerts navigation (global shell banner and Add/Edit Product save) and inline expiry warnings on the Add/Edit expiry field plus expiry status banners and rows on ProductDetailPage.
+Enhanced Dashboard with an Expiry Alerts banner and Expiring Soon shortcuts (and expiring-soon count on the Expired Items KPI), added Expiring Soon filters to Inventory page and filter sheet, and extended AlertsPage with an Expiry Alerts section (On/Off segmented control, 7/14/30-day window chips, All/Expired/Expiring Soon/History filters, Mark expiry read, Edit Expiry, Mark read and Dismiss) plus a static Expiring Soon section.
+Verified flutter analyze (0 issues) and flutter test (37/37 passed), adding 4 domain tests and 3 widget tests and updating existing Dashboard/Alerts tests for the expanded layout.
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__19-00-54.log (127 bytes) is the newest log file, updated through 19:02:24 IST; it records only an unsubmitted draft of Prompt 17 (notifications for Stocka updates and expiry reminders).
+Prompt 16 itself was recorded in setup/keylogger/Windows/logs/2026-12-28__18-03-35.log (1118 bytes) on line 7 as "PROMPT_16-Expiry_alert;show_alerts_for_expiry[BACKSPACE]ed_ad[BACKSPACE]nd_soon-to-expire_items.then_commit" with inline backspace corrections.
+The submitted Prompt 16 ("PROMPT 16-Expiry alert:show alerts for expired and soon-to-expire items.then commit") matches the committed expired and soon-to-expire alert engine, banners, filters and Alerts controls.
+All Dart code and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [efbe117] - 2026-12-28 18:59:51 IST
 
 - **Progression**: `d4f7133` --> `62b3b02` --> `efbe117`
