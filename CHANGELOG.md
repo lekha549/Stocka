@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [4995e94] - 2026-12-28 15:46:47 IST
+
+- **Progression**: `bf36bf9` --> `8cbf289` --> `4995e94`
+- **Old Commit Hash**: `bf36bf9` (changelog commit: `8cbf289`)
+- **New Commit Hash**: `4995e94`
+- **Timestamp (IST)**: `2026-12-28 15:46:47 IST`
+- **Commit Message**: `feat(dashboard): show total stock, available items, low stock, expired items and recent activities`
+
+### Progression Summary
+Redesigned DashboardPage KPI grid to show Total Stock, Available Items, Low Stock and Expired Items, alongside Category Breakdown, Attention Required (including expired SKUs) and Recent Activity.
+Added optional expiryDate to Product/ProductModel with isExpired and isAvailable getters, extended GetInventorySummary with availableItems and expiredCount, and seeded demo products with past and future expiry dates.
+Added an expiry date picker in AddEditProductPage, Expired badges across tiles, detail and attention cards, and an Expired filter chip wired from dashboard KPI taps through HomeShellPage and InventoryController.
+Verified flutter analyze (0 issues) and flutter test (12/12 passed).
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__15-00-00.log (759 bytes) is the newest log file, updated through 15:46:14 IST.
+It records typing Prompt 6 requesting a dashboard showing total stock, available items, low stock, expired items and recent activities, followed by a draft of the next prompt.
+The typed Prompt 6 request matches the committed dashboard KPI cards, expiry-aware summary and new domain/widget tests.
+All Dart implementation and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [bf36bf9] - 2026-12-28 15:04:13 IST
 
 - **Progression**: `14af706` --> `a798910` --> `bf36bf9`
