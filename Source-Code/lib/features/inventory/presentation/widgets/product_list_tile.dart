@@ -91,7 +91,11 @@ class ProductListTile extends StatelessWidget {
                   runSpacing: AppConstants.spaceXs,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    StockStatusBadge(status: product.status, compact: true),
+                    StockStatusBadge(
+                      status: product.status,
+                      compact: true,
+                      expired: product.isExpired,
+                    ),
                     Text(
                       CurrencyFormatter.format(product.unitPrice),
                       style: theme.textTheme.labelMedium?.copyWith(

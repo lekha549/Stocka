@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/animated_entrance.dart';
 import '../../../../core/widgets/app_card.dart';
@@ -34,10 +35,12 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
   late final TextEditingController _priceController;
   late final TextEditingController _supplierController;
   late final TextEditingController _locationController;
+  late final TextEditingController _expiryController;
   late final TextEditingController _notesController;
 
   late String _category;
   late String _unit;
+  DateTime? _expiryDate;
   bool _saving = false;
 
   bool get _isEditing => widget.existingProduct != null;
@@ -56,9 +59,13 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
     );
     _supplierController = TextEditingController(text: p?.supplier ?? '');
     _locationController = TextEditingController(text: p?.location ?? '');
+    _expiryController = TextEditingController(
+      text: p?.expiryDate == null ? '' : DateFormatter.shortDate(p!.expiryDate!),
+    );
     _notesController = TextEditingController(text: p?.notes ?? '');
     _category = p?.category ?? AppConstants.categories.first;
     _unit = p?.unit ?? AppConstants.units.first;
+    _expiryDate = p?.expiryDate;
   }
 
   @override
@@ -70,6 +77,7 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
     _priceController.dispose();
     _supplierController.dispose();
     _locationController.dispose();
+    _expiryController.dispose();
     _notesController.dispose();
     super.dispose();
   }
@@ -92,6 +100,7 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
       supplier: _supplierController.text.trim(),
       location: _locationController.text.trim(),
       notes: _notesController.text.trim(),
+      expiryDate: _expiryDate,
       updatedAt: DateTime.now(),
     );
 
@@ -118,6 +127,23 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _pickExpiryDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _expiryDate ?? now.add(const Duration(days: 90)),
+      firstDate: DateTime(now.year - 10),
+      lastDate: DateTime(now.year + 10),
+      helpText: 'Select expiry date',
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _expiryDate = picked;
+        _expiryController.text = DateFormatter.shortDate(picked);
+      });
+    }
   }
 
   @override
@@ -299,6 +325,27 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                           labelText: 'Bin / Shelf Location (optional)',
                           hintText: 'e.g. Aisle A · Bin 4',
                           prefixIcon: Icon(Icons.location_on_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: AppConstants.spaceMd),
+                      TextFormField(
+                        controller: _expiryController,
+                        readOnly: true,
+                        onTap: _pickExpiryDate,
+                        decoration: InputDecoration(
+                          labelText: 'Expiry Date (optional)',
+                          hintText: 'Tap to select a date',
+                          prefixIcon: const Icon(Icons.event_outlined),
+                          suffixIcon: _expiryDate == null
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear expiry date',
+                                  icon: const Icon(Icons.clear_rounded),
+                                  onPressed: () => setState(() {
+                                    _expiryDate = null;
+                                    _expiryController.clear();
+                                  }),
+                                ),
                         ),
                       ),
                       const SizedBox(height: AppConstants.spaceMd),

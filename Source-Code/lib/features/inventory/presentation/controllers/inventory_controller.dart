@@ -45,6 +45,7 @@ class InventoryController extends ChangeNotifier {
   String _searchQuery = '';
   String _selectedCategory = 'All';
   StockStatus? _statusFilter;
+  bool _expiredOnly = false;
   MovementType? _movementFilter;
   ThemeMode _themeMode = ThemeMode.system;
 
@@ -55,6 +56,7 @@ class InventoryController extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   String get selectedCategory => _selectedCategory;
   StockStatus? get statusFilter => _statusFilter;
+  bool get expiredOnly => _expiredOnly;
   MovementType? get movementFilter => _movementFilter;
   ThemeMode get themeMode => _themeMode;
 
@@ -68,18 +70,25 @@ class InventoryController extends ChangeNotifier {
     return ['All', ...set];
   }
 
+  List<Product> get expiredProducts =>
+      _products.where((p) => p.isExpired).toList();
+
   List<Product> get alertProducts => _products
-      .where((p) => p.status != StockStatus.inStock)
+      .where((p) => p.isExpired || p.status != StockStatus.inStock)
       .toList()
-    ..sort((a, b) => a.quantity.compareTo(b.quantity));
+    ..sort((a, b) {
+      if (a.isExpired != b.isExpired) return a.isExpired ? -1 : 1;
+      return a.quantity.compareTo(b.quantity);
+    });
 
   List<Product> get filteredProducts {
     final q = _searchQuery.trim().toLowerCase();
     return _products.where((product) {
       final matchesCategory =
           _selectedCategory == 'All' || product.category == _selectedCategory;
-      final matchesStatus =
-          _statusFilter == null || product.status == _statusFilter;
+      final matchesStatus = _expiredOnly
+          ? product.isExpired
+          : _statusFilter == null || product.status == _statusFilter;
       final matchesQuery = q.isEmpty ||
           product.name.toLowerCase().contains(q) ||
           product.sku.toLowerCase().contains(q) ||
@@ -134,8 +143,16 @@ class InventoryController extends ChangeNotifier {
   }
 
   void setStatusFilter(StockStatus? status) {
-    if (_statusFilter == status) return;
+    if (_statusFilter == status && !_expiredOnly) return;
     _statusFilter = status;
+    _expiredOnly = false;
+    notifyListeners();
+  }
+
+  void setExpiredOnly(bool value) {
+    if (_expiredOnly == value && (value || _statusFilter == null)) return;
+    _expiredOnly = value;
+    if (value) _statusFilter = null;
     notifyListeners();
   }
 
@@ -149,6 +166,7 @@ class InventoryController extends ChangeNotifier {
     _searchQuery = '';
     _selectedCategory = 'All';
     _statusFilter = null;
+    _expiredOnly = false;
     notifyListeners();
   }
 

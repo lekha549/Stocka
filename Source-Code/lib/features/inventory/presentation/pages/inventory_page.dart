@@ -60,7 +60,8 @@ class _InventoryPageState extends State<InventoryPage> {
     final pad = ResponsiveLayout.horizontalPadding(context);
     final hasActiveFilters = controller.searchQuery.isNotEmpty ||
         controller.selectedCategory != 'All' ||
-        controller.statusFilter != null;
+        controller.statusFilter != null ||
+        controller.expiredOnly;
 
     return Scaffold(
       appBar: AppBar(
@@ -128,7 +129,8 @@ class _InventoryPageState extends State<InventoryPage> {
                             children: [
                               _StatusFilterChip(
                                 label: 'All Status',
-                                selected: controller.statusFilter == null,
+                                selected: controller.statusFilter == null &&
+                                    !controller.expiredOnly,
                                 onTap: () => controller.setStatusFilter(null),
                               ),
                               const SizedBox(width: AppConstants.spaceSm),
@@ -154,6 +156,13 @@ class _InventoryPageState extends State<InventoryPage> {
                                     StockStatus.outOfStock,
                                 onTap: () => controller
                                     .setStatusFilter(StockStatus.outOfStock),
+                              ),
+                              const SizedBox(width: AppConstants.spaceSm),
+                              _StatusFilterChip(
+                                label: 'Expired',
+                                selected: controller.expiredOnly,
+                                onTap: () =>
+                                    controller.setExpiredOnly(!controller.expiredOnly),
                               ),
                             ],
                           ),

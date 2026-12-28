@@ -108,8 +108,14 @@ void main() {
 
     expect(find.text('Stocka'), findsOneWidget);
     expect(find.text('Inventory Overview'), findsOneWidget);
-    expect(find.text('Total SKUs'), findsOneWidget);
+    expect(find.text('Total Stock'), findsOneWidget);
+    expect(find.text('Available Items'), findsOneWidget);
+    expect(find.text('Low Stock'), findsOneWidget);
+    expect(find.text('Expired Items'), findsOneWidget);
     expect(find.byType(Image), findsAtLeastNWidgets(1));
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent Activity'), findsOneWidget);
 
     // Switch to Inventory tab
     await tester.tap(find.text('Inventory'));
@@ -233,5 +239,43 @@ void main() {
     expect(find.text('Inventory Overview'), findsOneWidget);
     expect(authController.currentUser?.displayName, 'Priya Nair');
     expect(authController.currentUser?.phone, '+91 98765 43210');
+  });
+
+  testWidgets('Expired Items KPI filters inventory to expired products',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      AppConstants.rememberMeKey: true,
+      AppConstants.activeUserEmailKey: 'alex@stocka.app',
+    });
+    final controller = await ServiceLocator.createInventoryController();
+    final authController = await ServiceLocator.createAuthController();
+    await controller.loadAll();
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      StockaApp(
+        controller: controller,
+        authController: authController,
+        showSplash: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.summary.availableItems, 5);
+    expect(controller.summary.lowStockCount, 3);
+    expect(controller.summary.expiredCount, 2);
+
+    await tester.ensureVisible(find.text('Expired Items'));
+    await tester.tap(find.text('Expired Items'));
+    await tester.pumpAndSettle();
+
+    expect(controller.expiredOnly, isTrue);
+    expect(find.text('Thermal Shipping Labels'), findsOneWidget);
+    expect(find.text('Heavy-Duty Packing Tape'), findsOneWidget);
+    expect(find.text('USB-C Fast Charger 65W'), findsNothing);
   });
 }

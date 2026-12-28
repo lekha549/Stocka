@@ -169,7 +169,10 @@ class ProductDetailPage extends StatelessWidget {
                               style: theme.textTheme.titleMedium,
                             ),
                             const Spacer(),
-                            StockStatusBadge(status: product.status),
+                            StockStatusBadge(
+                              status: product.status,
+                              expired: product.isExpired,
+                            ),
                           ],
                         ),
                         const SizedBox(height: AppConstants.spaceLg),
@@ -259,6 +262,13 @@ class ProductDetailPage extends StatelessWidget {
                           _DetailRow(
                             label: 'Location',
                             value: product.location,
+                          ),
+                        ],
+                        if (product.expiryDate != null) ...[
+                          const Divider(height: AppConstants.spaceXl),
+                          _DetailRow(
+                            label: 'Expiry Date',
+                            value: DateFormatter.shortDate(product.expiryDate!),
                           ),
                         ],
                         const Divider(height: AppConstants.spaceXl),

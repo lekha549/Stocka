@@ -35,10 +35,47 @@ void main() {
       final summary = const GetInventorySummary()([inStock, lowStock, outStock]);
       expect(summary.totalSkus, 3);
       expect(summary.totalUnits, 25);
+      expect(summary.availableItems, 2);
       expect(summary.lowStockCount, 1);
       expect(summary.outOfStockCount, 1);
+      expect(summary.expiredCount, 0);
       expect(summary.alertCount, 2);
       expect(summary.categoryCounts['Electronics'], 3);
+    });
+
+    test('flags expired products and excludes them from available items', () {
+      final now = DateTime(2026, 12, 28);
+      final fresh = Product(
+        id: '1',
+        name: 'Fresh Item',
+        sku: 'SKU-F',
+        category: 'Packaging',
+        quantity: 10,
+        reorderLevel: 5,
+        unitPrice: 2.0,
+        unit: 'pcs',
+        expiryDate: now.add(const Duration(days: 30)),
+        updatedAt: now,
+      );
+      final expired = fresh.copyWith(
+        id: '2',
+        name: 'Expired Item',
+        sku: 'SKU-E',
+        expiryDate: now.subtract(const Duration(days: 2)),
+      );
+      final noExpiry = fresh.copyWith(id: '3', expiryDate: null);
+
+      expect(fresh.isExpired, isFalse);
+      expect(fresh.isAvailable, isTrue);
+      expect(expired.isExpired, isTrue);
+      expect(expired.isAvailable, isFalse);
+      expect(noExpiry.isExpired, isFalse);
+
+      final summary = const GetInventorySummary()([fresh, expired, noExpiry]);
+      expect(summary.totalSkus, 3);
+      expect(summary.availableItems, 2);
+      expect(summary.expiredCount, 1);
+      expect(summary.alertCount, 1);
     });
   });
 

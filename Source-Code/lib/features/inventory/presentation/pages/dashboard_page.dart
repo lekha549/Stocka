@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/animated_entrance.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_search_bar.dart';
@@ -30,7 +31,8 @@ class DashboardPage extends StatelessWidget {
   });
 
   final InventoryController controller;
-  final void Function({StockStatus? statusFilter}) onNavigateToInventory;
+  final void Function({StockStatus? statusFilter, bool expiredOnly})
+      onNavigateToInventory;
   final VoidCallback onNavigateToMovements;
 
   @override
@@ -91,43 +93,42 @@ class DashboardPage extends StatelessWidget {
                       columns: columns,
                       cards: [
                         MetricStatCard(
-                          label: 'Total SKUs',
+                          label: 'Total Stock',
                           value: '${summary.totalSkus}',
-                          icon: Icons.qr_code_2_rounded,
+                          icon: Icons.inventory_2_rounded,
                           subtitle:
-                              '${summary.categoryCounts.length} categories',
+                              '${summary.totalUnits} units · ${CurrencyFormatter.compact(summary.totalValue)}',
                           onTap: () => onNavigateToInventory(),
                         ),
                         MetricStatCard(
-                          label: 'Units On Hand',
-                          value: '${summary.totalUnits}',
-                          icon: Icons.layers_rounded,
-                          accentColor: AppColors.secondary,
-                          subtitle: 'Ready to ship',
-                          onTap: () => onNavigateToInventory(),
-                        ),
-                        MetricStatCard(
-                          label: 'Stock Value',
-                          value: CurrencyFormatter.compact(summary.totalValue),
-                          icon: Icons.account_balance_wallet_rounded,
-                          accentColor: const Color(0xFF047857),
-                          subtitle:
-                              CurrencyFormatter.format(summary.totalValue),
-                          onTap: () => onNavigateToInventory(),
-                        ),
-                        MetricStatCard(
-                          label: 'Needs Restock',
-                          value: '${summary.alertCount}',
-                          icon: Icons.notifications_active_rounded,
-                          accentColor: summary.outOfStockCount > 0
-                              ? AppColors.outOfStock
-                              : AppColors.lowStock,
-                          subtitle:
-                              '${summary.outOfStockCount} out · ${summary.lowStockCount} low',
+                          label: 'Available Items',
+                          value: '${summary.availableItems}',
+                          icon: Icons.check_circle_outline_rounded,
+                          accentColor: AppColors.inStock,
+                          subtitle: 'Ready to use or sell',
                           onTap: () => onNavigateToInventory(
-                            statusFilter: summary.outOfStockCount > 0
-                                ? StockStatus.outOfStock
-                                : StockStatus.lowStock,
+                            statusFilter: StockStatus.inStock,
+                          ),
+                        ),
+                        MetricStatCard(
+                          label: 'Low Stock',
+                          value: '${summary.lowStockCount}',
+                          icon: Icons.notifications_active_rounded,
+                          accentColor: AppColors.lowStock,
+                          subtitle:
+                              '${summary.outOfStockCount} out of stock',
+                          onTap: () => onNavigateToInventory(
+                            statusFilter: StockStatus.lowStock,
+                          ),
+                        ),
+                        MetricStatCard(
+                          label: 'Expired Items',
+                          value: '${summary.expiredCount}',
+                          icon: Icons.event_busy_rounded,
+                          accentColor: AppColors.expired,
+                          subtitle: 'Past expiry date',
+                          onTap: () => onNavigateToInventory(
+                            expiredOnly: true,
                           ),
                         ),
                       ],
@@ -161,9 +162,11 @@ class DashboardPage extends StatelessWidget {
                           actionLabel: alerts.isEmpty ? null : 'View all',
                           onAction: alerts.isEmpty
                               ? null
-                              : () => onNavigateToInventory(
-                                    statusFilter: StockStatus.lowStock,
-                                  ),
+                              : () => summary.expiredCount > 0
+                                  ? onNavigateToInventory(expiredOnly: true)
+                                  : onNavigateToInventory(
+                                      statusFilter: StockStatus.lowStock,
+                                    ),
                         ),
                         const SizedBox(height: AppConstants.spaceSm),
                         if (alerts.isEmpty)
@@ -185,7 +188,7 @@ class DashboardPage extends StatelessWidget {
                                 const SizedBox(width: AppConstants.spaceMd),
                                 Expanded(
                                   child: Text(
-                                    'All items are comfortably above their reorder levels.',
+                                    'All items are in stock, above reorder levels, and not expired.',
                                     style: theme.textTheme.bodyMedium,
                                   ),
                                 ),
@@ -229,7 +232,11 @@ class DashboardPage extends StatelessWidget {
                                               ),
                                               const SizedBox(height: 3),
                                               Text(
-                                                '${product.quantity} ${product.unit} left · Reorder at ${product.reorderLevel}',
+                                                product.isExpired &&
+                                                        product.expiryDate !=
+                                                            null
+                                                    ? 'Expired ${DateFormatter.shortDate(product.expiryDate!)} · ${product.quantity} ${product.unit} on hand'
+                                                    : '${product.quantity} ${product.unit} left · Reorder at ${product.reorderLevel}',
                                                 style: theme.textTheme.bodySmall
                                                     ?.copyWith(
                                                   color: theme.colorScheme
@@ -245,6 +252,7 @@ class DashboardPage extends StatelessWidget {
                                         StockStatusBadge(
                                           status: product.status,
                                           compact: true,
+                                          expired: product.isExpired,
                                         ),
                                         const SizedBox(
                                           width: AppConstants.spaceXs,

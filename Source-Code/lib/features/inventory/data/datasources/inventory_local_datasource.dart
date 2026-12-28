@@ -93,6 +93,7 @@ class SharedPrefsInventoryLocalDataSource implements InventoryLocalDataSource {
           supplier: 'VoltEdge Supply',
           location: 'Aisle A · Bin 3',
           notes: 'GaN compact adapter, dual port.',
+          expiryDate: now.add(const Duration(days: 365)),
           updatedAt: now.subtract(const Duration(hours: 2)),
         ),
         ProductModel(
@@ -107,6 +108,7 @@ class SharedPrefsInventoryLocalDataSource implements InventoryLocalDataSource {
           supplier: 'CraftBox Co.',
           location: 'Rack C · Shelf 1',
           notes: 'Reorder triggered below 30 units.',
+          expiryDate: now.add(const Duration(days: 90)),
           updatedAt: now.subtract(const Duration(hours: 5)),
         ),
         ProductModel(
@@ -135,6 +137,7 @@ class SharedPrefsInventoryLocalDataSource implements InventoryLocalDataSource {
           supplier: 'CraftBox Co.',
           location: 'Rack C · Shelf 4',
           notes: '4×6 inch direct thermal, 500 labels per pack.',
+          expiryDate: now.subtract(const Duration(days: 14)),
           updatedAt: now.subtract(const Duration(days: 1, hours: 6)),
         ),
         ProductModel(
@@ -163,6 +166,7 @@ class SharedPrefsInventoryLocalDataSource implements InventoryLocalDataSource {
           supplier: 'GreenSheet Office',
           location: 'Cabinet D · Low',
           notes: '80gsm, 500 sheets per ream.',
+          expiryDate: now.add(const Duration(days: 180)),
           updatedAt: now.subtract(const Duration(days: 3)),
         ),
         ProductModel(
@@ -177,6 +181,7 @@ class SharedPrefsInventoryLocalDataSource implements InventoryLocalDataSource {
           supplier: 'SecureSeal Ltd.',
           location: 'Rack C · Shelf 2',
           notes: '48mm clear acrylic adhesive.',
+          expiryDate: now.subtract(const Duration(days: 6)),
           updatedAt: now.subtract(const Duration(days: 4)),
         ),
         ProductModel(

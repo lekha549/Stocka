@@ -25,6 +25,7 @@ class Product {
     this.supplier = '',
     this.location = '',
     this.notes = '',
+    this.expiryDate,
     required this.updatedAt,
   });
 
@@ -39,9 +40,20 @@ class Product {
   final String supplier;
   final String location;
   final String notes;
+  final DateTime? expiryDate;
   final DateTime updatedAt;
 
   double get totalValue => quantity * unitPrice;
+
+  bool get isExpired {
+    if (expiryDate == null) return false;
+    final expiry = expiryDate!;
+    final today = DateTime.now();
+    return DateTime(expiry.year, expiry.month, expiry.day)
+        .isBefore(DateTime(today.year, today.month, today.day));
+  }
+
+  bool get isAvailable => quantity > 0 && !isExpired;
 
   StockStatus get status {
     if (quantity <= 0) return StockStatus.outOfStock;
@@ -61,6 +73,8 @@ class Product {
     String? supplier,
     String? location,
     String? notes,
+    DateTime? expiryDate,
+    bool clearExpiryDate = false,
     DateTime? updatedAt,
   }) {
     return Product(
@@ -75,6 +89,7 @@ class Product {
       supplier: supplier ?? this.supplier,
       location: location ?? this.location,
       notes: notes ?? this.notes,
+      expiryDate: clearExpiryDate ? null : (expiryDate ?? this.expiryDate),
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -86,17 +101,21 @@ class InventorySummary {
     required this.totalSkus,
     required this.totalUnits,
     required this.totalValue,
+    required this.availableItems,
     required this.lowStockCount,
     required this.outOfStockCount,
+    required this.expiredCount,
     required this.categoryCounts,
   });
 
   final int totalSkus;
   final int totalUnits;
   final double totalValue;
+  final int availableItems;
   final int lowStockCount;
   final int outOfStockCount;
+  final int expiredCount;
   final Map<String, int> categoryCounts;
 
-  int get alertCount => lowStockCount + outOfStockCount;
+  int get alertCount => lowStockCount + outOfStockCount + expiredCount;
 }

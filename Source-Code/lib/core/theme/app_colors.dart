@@ -43,6 +43,8 @@ class AppColors {
   static const Color lowStockBg = Color(0xFFFEF3C7);
   static const Color outOfStock = Color(0xFFDC2626);
   static const Color outOfStockBg = Color(0xFFFEE2E2);
+  static const Color expired = Color(0xFF9F1239);
+  static const Color expiredBg = Color(0xFFFFE4E6);
 
   // Status tokens (dark)
   static const Color inStockDark = Color(0xFF34D399);
@@ -51,6 +53,8 @@ class AppColors {
   static const Color lowStockBgDark = Color(0xFF3A290D);
   static const Color outOfStockDark = Color(0xFFF87171);
   static const Color outOfStockBgDark = Color(0xFF3D171A);
+  static const Color expiredDark = Color(0xFFFDA4AF);
+  static const Color expiredBgDark = Color(0xFF4C1121);
 
   // Movement tokens
   static const Color stockIn = Color(0xFF1565D8);

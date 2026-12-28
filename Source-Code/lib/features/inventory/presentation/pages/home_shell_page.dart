@@ -37,8 +37,12 @@ class _HomeShellPageState extends State<HomeShellPage> {
     );
   }
 
-  void _goToInventory({StockStatus? statusFilter}) {
-    widget.controller.setStatusFilter(statusFilter);
+  void _goToInventory({StockStatus? statusFilter, bool expiredOnly = false}) {
+    if (expiredOnly) {
+      widget.controller.setExpiredOnly(true);
+    } else {
+      widget.controller.setStatusFilter(statusFilter);
+    }
     setState(() => _selectedIndex = 1);
   }
 

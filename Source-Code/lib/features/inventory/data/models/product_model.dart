@@ -14,6 +14,7 @@ class ProductModel extends Product {
     super.supplier,
     super.location,
     super.notes,
+    super.expiryDate,
     required super.updatedAt,
   });
 
@@ -30,11 +31,13 @@ class ProductModel extends Product {
       supplier: product.supplier,
       location: product.location,
       notes: product.notes,
+      expiryDate: product.expiryDate,
       updatedAt: product.updatedAt,
     );
   }
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
+    final rawExpiry = json['expiryDate'] as String?;
     return ProductModel(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -47,6 +50,8 @@ class ProductModel extends Product {
       supplier: (json['supplier'] as String?) ?? '',
       location: (json['location'] as String?) ?? '',
       notes: (json['notes'] as String?) ?? '',
+      expiryDate:
+          (rawExpiry == null || rawExpiry.isEmpty) ? null : DateTime.parse(rawExpiry),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
     );
   }
@@ -64,6 +69,7 @@ class ProductModel extends Product {
       'supplier': supplier,
       'location': location,
       'notes': notes,
+      'expiryDate': expiryDate?.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
   }
