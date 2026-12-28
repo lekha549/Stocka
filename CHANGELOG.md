@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [85dc006] - 2026-12-28 18:01:02 IST
+
+- **Progression**: `1115674` --> `292bcdb` --> `85dc006`
+- **Old Commit Hash**: `1115674` (changelog commit: `292bcdb`)
+- **New Commit Hash**: `85dc006`
+- **Timestamp (IST)**: `2026-12-28 18:01:02 IST`
+- **Commit Message**: `feat(inventory): display product photos, names, quantities and stock status`
+
+### Progression Summary
+Enhanced the View Inventory screen to showcase item photos, names, quantities with units and stock status badges in both list and grid layouts.
+Added InventoryProductCard (photo banner with overlaid StockStatusBadge, name, quantity/unit and price) and a List/Grid SegmentedButton toggle with item count summary on InventoryPage.
+Enlarged ProductListTile thumbnails to 60px with location in the subtitle and quantity/unit column, and extended ProductImage to support custom width and height for wide card banners.
+Verified flutter analyze (0 issues) and flutter test (17/17 passed), adding a widget test covering list and grid inventory display.
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__17-10-11.log (1,053 bytes) is the newest log file, updated through 17:55:57 IST.
+It records Prompt 10 typed as "View inventory: display inventory items with photos, names, quantities and stock status. then commit" (drafted right after Prompt 9, with the trailing commit instruction edited via backspaces).
+The user submitted that exact Prompt 10 request, matching the committed inventory photo/name/quantity/status display and explicit commit authorization.
+All Dart code and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [1115674] - 2026-12-28 17:54:05 IST
 
 - **Progression**: `7b890a8` --> `cc53815` --> `1115674`
