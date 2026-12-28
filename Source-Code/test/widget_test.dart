@@ -114,7 +114,11 @@ void main() {
     expect(find.text('Low Stock'), findsOneWidget);
     expect(find.text('Expired Items'), findsOneWidget);
     expect(find.byType(Image), findsAtLeastNWidgets(1));
-    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.dragUntilVisible(
+      find.text('Recent Activity'),
+      find.byType(ListView).first,
+      const Offset(0, -250),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Recent Activity'), findsOneWidget);
 
@@ -318,7 +322,8 @@ void main() {
 
     expect(find.text('Upload Product Image'), findsOneWidget);
     expect(find.text('Product Name *'), findsOneWidget);
-    expect(find.text('Category'), findsOneWidget);
+    expect(find.text('Category *'), findsOneWidget);
+    expect(find.text('Food'), findsOneWidget);
     expect(find.text('Quantity *'), findsOneWidget);
     expect(find.text('Location *'), findsOneWidget);
     expect(find.text('Expiry Date (optional)'), findsOneWidget);
@@ -349,13 +354,10 @@ void main() {
       'Aisle C · Bin 7',
     );
 
-    final categoryDropdown =
-        find.byType(DropdownButtonFormField<String>).first;
-    await tester.ensureVisible(categoryDropdown);
+    final waterCategory = find.text('Water');
+    await tester.ensureVisible(waterCategory);
     await tester.pumpAndSettle();
-    await tester.tap(categoryDropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Packaging').last);
+    await tester.tap(waterCategory);
     await tester.pumpAndSettle();
 
     final expiryField =
@@ -380,10 +382,58 @@ void main() {
       orElse: () => throw StateError('Product was not saved'),
     );
     expect(saved.name, 'Emergency Water Pack');
-    expect(saved.category, 'Packaging');
+    expect(saved.category, 'Water');
     expect(saved.quantity, 48);
     expect(saved.location, 'Aisle C · Bin 7');
     expect(saved.expiryDate, isNotNull);
     expect(saved.imagePath, 'C:/photos/widget-item.png');
+  });
+
+  testWidgets('Image-based categories filter inventory from category cards',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      AppConstants.rememberMeKey: true,
+      AppConstants.activeUserEmailKey: 'alex@stocka.app',
+    });
+    final controller = await ServiceLocator.createInventoryController();
+    final authController = await ServiceLocator.createAuthController();
+    await controller.loadAll();
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      StockaApp(
+        controller: controller,
+        authController: authController,
+        showSplash: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      AppConstants.categories,
+      ['Food', 'Water', 'Medicine', 'First Aid', 'Clothing', 'Equipment', 'Others'],
+    );
+
+    await tester.tap(find.text('Inventory'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Browse by Category'), findsOneWidget);
+    expect(find.text('Food'), findsOneWidget);
+    expect(find.text('Water'), findsOneWidget);
+
+    await tester.tap(find.text('Water'));
+    await tester.pumpAndSettle();
+    expect(controller.selectedCategory, 'Water');
+    expect(find.text('Bottled Drinking Water (24 Pack)'), findsOneWidget);
+    expect(find.text('Canned Food Variety Pack'), findsNothing);
+
+    await tester.tap(find.text('Show all'));
+    await tester.pumpAndSettle();
+    expect(controller.selectedCategory, 'All');
+    expect(find.text('Canned Food Variety Pack'), findsOneWidget);
   });
 }

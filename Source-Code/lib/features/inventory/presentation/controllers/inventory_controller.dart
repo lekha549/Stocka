@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/category_catalog.dart';
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/stock_movement.dart';
@@ -62,13 +63,8 @@ class InventoryController extends ChangeNotifier {
 
   InventorySummary get summary => _getSummary(_products);
 
-  List<String> get availableCategories {
-    final set = <String>{...AppConstants.categories};
-    for (final p in _products) {
-      set.add(p.category);
-    }
-    return ['All', ...set];
-  }
+  List<String> get availableCategories =>
+      const ['All', ...AppConstants.categories];
 
   List<Product> get expiredProducts =>
       _products.where((p) => p.isExpired).toList();
@@ -84,8 +80,8 @@ class InventoryController extends ChangeNotifier {
   List<Product> get filteredProducts {
     final q = _searchQuery.trim().toLowerCase();
     return _products.where((product) {
-      final matchesCategory =
-          _selectedCategory == 'All' || product.category == _selectedCategory;
+      final matchesCategory = _selectedCategory == 'All' ||
+          CategoryCatalog.normalize(product.category) == _selectedCategory;
       final matchesStatus = _expiredOnly
           ? product.isExpired
           : _statusFilter == null || product.status == _statusFilter;
@@ -137,8 +133,10 @@ class InventoryController extends ChangeNotifier {
   }
 
   void setSelectedCategory(String category) {
-    if (_selectedCategory == category) return;
-    _selectedCategory = category;
+    final next =
+        category == 'All' ? 'All' : CategoryCatalog.normalize(category);
+    if (_selectedCategory == next) return;
+    _selectedCategory = next;
     notifyListeners();
   }
 

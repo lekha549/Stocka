@@ -44,15 +44,15 @@ class AppConstants {
   static const double radiusLg = 20;
   static const double radiusXl = 26;
 
-  // Default inventory categories
+  // Default inventory categories (image-based)
   static const List<String> categories = [
-    'Electronics',
-    'Accessories',
-    'Packaging',
-    'Stationery',
-    'Hardware',
-    'Apparel',
-    'Other',
+    'Food',
+    'Water',
+    'Medicine',
+    'First Aid',
+    'Clothing',
+    'Equipment',
+    'Others',
   ];
 
   // Common unit labels

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stocka/core/constants/category_catalog.dart';
 import 'package:stocka/core/error/failures.dart';
 import 'package:stocka/core/utils/currency_formatter.dart';
 import 'package:stocka/core/utils/validators.dart';
@@ -101,6 +102,19 @@ void main() {
       expect(restored.location, 'Aisle B · Bin 2');
       expect(product.copyWith().imagePath, 'C:\\photos\\camera.png');
       expect(product.copyWith(clearImagePath: true).imagePath, isNull);
+    });
+
+    test('CategoryCatalog exposes 7 image-based categories and normalizes legacy names', () {
+      expect(CategoryCatalog.items, hasLength(7));
+      for (final category in CategoryCatalog.items) {
+        expect(category.imageAsset, startsWith('assets/images/categories/'));
+        expect(category.imageAsset, endsWith('.jpg'));
+        expect(CategoryCatalog.byName(category.name), same(category));
+      }
+      expect(CategoryCatalog.normalize('Electronics'), 'Equipment');
+      expect(CategoryCatalog.normalize('apparel'), 'Clothing');
+      expect(CategoryCatalog.normalize('firstaid'), 'First Aid');
+      expect(CategoryCatalog.normalize('Stationery'), 'Others');
     });
   });
 

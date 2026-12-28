@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/category_catalog.dart';
 import '../../../../core/widgets/animated_entrance.dart';
 import '../../../../core/widgets/app_search_bar.dart';
 import '../../../../core/widgets/empty_state_view.dart';
@@ -9,7 +10,7 @@ import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../../../core/widgets/theme_mode_button.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
-import '../widgets/category_filter_chips.dart';
+import '../widgets/category_image_card.dart';
 import '../widgets/product_list_tile.dart';
 import '../widgets/stock_adjustment_sheet.dart';
 import 'add_edit_product_page.dart';
@@ -117,12 +118,12 @@ class _InventoryPageState extends State<InventoryPage> {
                           onChanged: controller.setSearchQuery,
                         ),
                         const SizedBox(height: AppConstants.spaceMd),
-                        CategoryFilterChips(
-                          categories: controller.availableCategories,
+                        CategoryImageRail(
                           selected: controller.selectedCategory,
                           onSelected: controller.setSelectedCategory,
+                          counts: _categoryCounts(controller),
                         ),
-                        const SizedBox(height: AppConstants.spaceSm),
+                        const SizedBox(height: AppConstants.spaceMd),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
@@ -223,6 +224,15 @@ class _InventoryPageState extends State<InventoryPage> {
         ),
       ),
     );
+  }
+
+  Map<String, int> _categoryCounts(InventoryController controller) {
+    final counts = <String, int>{};
+    for (final product in controller.products) {
+      final category = CategoryCatalog.normalize(product.category);
+      counts[category] = (counts[category] ?? 0) + 1;
+    }
+    return counts;
   }
 
   Widget _buildTile(Product product) {

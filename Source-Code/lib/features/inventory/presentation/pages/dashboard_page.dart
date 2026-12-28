@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/category_catalog.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
@@ -16,6 +17,7 @@ import '../../../../core/widgets/stock_status_badge.dart';
 import '../../../../core/widgets/theme_mode_button.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
+import '../widgets/category_image_card.dart';
 import '../widgets/stock_adjustment_sheet.dart';
 import '../widgets/stock_movement_tile.dart';
 import 'add_edit_product_page.dart';
@@ -28,12 +30,23 @@ class DashboardPage extends StatelessWidget {
     required this.controller,
     required this.onNavigateToInventory,
     required this.onNavigateToMovements,
+    this.onNavigateToCategory,
   });
 
   final InventoryController controller;
   final void Function({StockStatus? statusFilter, bool expiredOnly})
       onNavigateToInventory;
   final VoidCallback onNavigateToMovements;
+  final ValueChanged<String>? onNavigateToCategory;
+
+  Map<String, int> _normalizedCategoryCounts(List<Product> products) {
+    final counts = <String, int>{};
+    for (final product in products) {
+      final category = CategoryCatalog.normalize(product.category);
+      counts[category] = (counts[category] ?? 0) + 1;
+    }
+    return counts;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -141,6 +154,21 @@ class DashboardPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (onNavigateToCategory != null) ...[
+                            CategoryImageRail(
+                              title: 'Browse Categories',
+                              selected: 'All',
+                              counts: _normalizedCategoryCounts(
+                                controller.products,
+                              ),
+                              onSelected: (category) {
+                                if (category != 'All') {
+                                  onNavigateToCategory?.call(category);
+                                }
+                              },
+                            ),
+                            const SizedBox(height: AppConstants.spaceXl),
+                          ],
                           const SectionHeader(title: 'Category Breakdown'),
                           const SizedBox(height: AppConstants.spaceSm),
                           _CategoryBreakdownCard(

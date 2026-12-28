@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/category_catalog.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/animated_entrance.dart';
@@ -12,6 +13,7 @@ import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
+import '../widgets/category_image_card.dart';
 
 /// Polished rounded form page for creating or editing an inventory SKU.
 class AddEditProductPage extends StatefulWidget {
@@ -69,7 +71,9 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
       text: p?.expiryDate == null ? '' : DateFormatter.shortDate(p!.expiryDate!),
     );
     _notesController = TextEditingController(text: p?.notes ?? '');
-    _category = p?.category ?? AppConstants.categories.first;
+    _category = CategoryCatalog.normalize(
+      p?.category ?? AppConstants.categories.first,
+    );
     _unit = p?.unit ?? AppConstants.units.first;
     _expiryDate = p?.expiryDate;
     _imagePath = p?.imagePath;
@@ -242,47 +246,49 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                             Validators.requiredText(v, label: 'Product name'),
                       ),
                       const SizedBox(height: AppConstants.spaceMd),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _skuController,
-                              textCapitalization: TextCapitalization.characters,
-                              decoration: const InputDecoration(
-                                labelText: 'SKU *',
-                                hintText: 'ELC-2040',
-                                prefixIcon: Icon(Icons.qr_code_rounded),
-                              ),
-                              validator: (v) =>
-                                  Validators.requiredText(v, label: 'SKU'),
-                            ),
+                      TextFormField(
+                        controller: _skuController,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: const InputDecoration(
+                          labelText: 'SKU *',
+                          hintText: 'FOD-2040',
+                          prefixIcon: Icon(Icons.qr_code_rounded),
+                        ),
+                        validator: (v) =>
+                            Validators.requiredText(v, label: 'SKU'),
+                      ),
+                      const SizedBox(height: AppConstants.spaceLg),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Category *',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
-                          const SizedBox(width: AppConstants.spaceMd),
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _category,
-                              isExpanded: true,
-                              decoration:
-                                  const InputDecoration(labelText: 'Category'),
-                              items: AppConstants.categories
-                                  .map(
-                                    (c) => DropdownMenuItem(
-                                      value: c,
-                                      child: Text(
-                                        c,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setState(() => _category = value);
-                                }
-                              },
-                            ),
-                          ),
-                        ],
+                        ),
+                      ),
+                      const SizedBox(height: AppConstants.spaceSm),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final cardWidth =
+                              (constraints.maxWidth - AppConstants.spaceSm * 2) /
+                                  3;
+                          return Wrap(
+                            spacing: AppConstants.spaceSm,
+                            runSpacing: AppConstants.spaceSm,
+                            children: [
+                              for (final category in CategoryCatalog.items)
+                                CategoryImageCard(
+                                  category: category,
+                                  width: cardWidth,
+                                  selected: _category == category.name,
+                                  onTap: () => setState(
+                                    () => _category = category.name,
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: AppConstants.spaceMd),
                       Row(

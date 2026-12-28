@@ -47,6 +47,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
   }
 
   void _goToInventory({StockStatus? statusFilter, bool expiredOnly = false}) {
+    widget.controller.setSelectedCategory('All');
     if (expiredOnly) {
       widget.controller.setExpiredOnly(true);
     } else {
@@ -63,6 +64,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
           controller: controller,
           onNavigateToInventory: _goToInventory,
           onNavigateToMovements: _openMovements,
+          onNavigateToCategory: (category) {
+            widget.controller.clearInventoryFilters();
+            widget.controller.setSelectedCategory(category);
+            setState(() => _selectedIndex = 1);
+          },
         ),
       1 => InventoryPage(
           key: const ValueKey('tab-inventory'),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/category_catalog.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/app_card.dart';
@@ -21,15 +22,8 @@ class ProductListTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onQuickAdjust;
 
-  static IconData iconForCategory(String category) => switch (category) {
-        'Electronics' => Icons.devices_other_rounded,
-        'Accessories' => Icons.headphones_rounded,
-        'Packaging' => Icons.inventory_2_rounded,
-        'Stationery' => Icons.article_rounded,
-        'Hardware' => Icons.handyman_rounded,
-        'Apparel' => Icons.checkroom_rounded,
-        _ => Icons.category_rounded,
-      };
+  static IconData iconForCategory(String category) =>
+      CategoryCatalog.iconFor(category);
 
   @override
   Widget build(BuildContext context) {
