@@ -11,7 +11,7 @@ import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/theme_mode_button.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../inventory/presentation/controllers/inventory_controller.dart';
-import '../../../inventory/presentation/pages/movements_page.dart';
+import '../../../inventory/presentation/pages/stock_management_page.dart';
 import '../../../settings/presentation/pages/settings_page.dart';
 import '../../../splash/presentation/pages/splash_page.dart';
 
@@ -180,12 +180,14 @@ class ProfilePage extends StatelessWidget {
                         const Divider(height: 1),
                         _ProfileLink(
                           icon: Icons.history_rounded,
-                          title: 'Movement History',
+                          title: 'Transaction History',
                           subtitle: 'Review all stock in and stock out events',
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  MovementsPage(controller: controller),
+                              builder: (_) => StockManagementPage(
+                                controller: controller,
+                                initialTabIndex: 1,
+                              ),
                             ),
                           ),
                         ),

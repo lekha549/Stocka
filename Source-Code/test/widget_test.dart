@@ -9,9 +9,12 @@ import 'package:stocka/core/constants/app_strings.dart';
 import 'package:stocka/core/widgets/stock_status_badge.dart';
 import 'package:stocka/core/widgets/stocka_logo_mark.dart';
 import 'package:stocka/features/inventory/domain/entities/product.dart';
+import 'package:stocka/features/inventory/domain/entities/stock_movement.dart';
 import 'package:stocka/features/inventory/presentation/pages/add_edit_product_page.dart';
 import 'package:stocka/features/inventory/presentation/pages/inventory_page.dart';
 import 'package:stocka/features/inventory/presentation/pages/product_detail_page.dart';
+import 'package:stocka/features/inventory/presentation/pages/stock_management_page.dart';
+import 'package:stocka/features/inventory/presentation/widgets/stock_item_picker_sheet.dart';
 import 'package:stocka/features/inventory/presentation/widgets/delete_product_dialog.dart';
 import 'package:stocka/features/inventory/presentation/widgets/inventory_filter_sheet.dart';
 import 'package:stocka/features/inventory/presentation/widgets/inventory_product_card.dart';
@@ -744,5 +747,230 @@ void main() {
       isFalse,
     );
     expect(find.byType(ProductDetailPage, skipOffstage: false), findsNothing);
+  });
+
+  testWidgets(
+      'Stock management records Stock In and Stock Out and filters transaction history',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = await ServiceLocator.createInventoryController();
+    await controller.loadAll();
+    final target = controller.products.firstWhere(
+      (p) => p.name == 'Canned Food Variety Pack',
+    );
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: StockManagementPage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stock Management'), findsOneWidget);
+    expect(find.text('Stock In / Out'), findsOneWidget);
+    expect(find.text('Transactions (4)'), findsOneWidget);
+
+    final stockInQuickBtn =
+        find.byTooltip('Stock In: Canned Food Variety Pack');
+    await tester.ensureVisible(stockInQuickBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(stockInQuickBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Adjust Stock'), findsOneWidget);
+    expect(find.text('New balance: 49 pack'), findsOneWidget);
+
+    await tester.tap(find.text('+5'));
+    await tester.pumpAndSettle();
+    expect(find.text('New balance: 53 pack'), findsOneWidget);
+
+    await tester.tap(find.text('Purchase order'));
+    await tester.pumpAndSettle();
+    final reasonField =
+        tester.widget<TextFormField>(find.byType(TextFormField).at(1));
+    expect(reasonField.controller!.text, 'Purchase order');
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirm Stock In'));
+    await tester.pumpAndSettle();
+
+    expect(controller.findById(target.id)!.quantity, 53);
+    expect(controller.movements.length, 5);
+    expect(controller.movements.first.type, MovementType.stockIn);
+    expect(
+      find.text('Stock In: +5 pack of Canned Food Variety Pack (now 53)'),
+      findsOneWidget,
+    );
+
+    await tester.fling(
+      find.byType(Scrollable).first,
+      const Offset(0, 900),
+      2000,
+    );
+    await tester.pumpAndSettle();
+    final headerStockOut =
+        find.widgetWithText(OutlinedButton, 'Stock Out');
+    await tester.ensureVisible(headerStockOut);
+    await tester.pumpAndSettle();
+    await tester.tap(headerStockOut);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Select item for Stock Out'), findsOneWidget);
+    expect(find.text('Out of stock · ELC-1180'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(StockItemPickerSheet),
+        matching: find.text('Canned Food Variety Pack'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Confirm Stock Out'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(0), '8');
+    await tester.pumpAndSettle();
+    expect(find.text('New balance: 45 pack'), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Customer order #42',
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirm Stock Out'));
+    await tester.pumpAndSettle();
+
+    expect(controller.findById(target.id)!.quantity, 45);
+    expect(controller.movements.length, 6);
+    expect(controller.movements.first.type, MovementType.stockOut);
+
+    await tester.tap(find.text('Transactions (6)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Customer order #42'), findsOneWidget);
+    expect(find.text('Purchase order'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SegmentedButton<String>),
+        matching: find.text('Stock In'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.movementFilter, MovementType.stockIn);
+    expect(controller.filteredMovements.every(
+      (m) => m.type == MovementType.stockIn,
+    ), isTrue);
+    expect(find.text('Customer order #42'), findsNothing);
+    expect(find.text('PO #2026-41 received'), findsOneWidget);
+
+    final txSearch = find.byWidgetPredicate(
+      (w) =>
+          w is TextField &&
+          w.decoration?.hintText ==
+              'Search item, SKU or transaction note...',
+    );
+    expect(txSearch, findsOneWidget);
+    await tester.enterText(txSearch, 'WTR-1001');
+    await tester.pumpAndSettle();
+    expect(find.text('PO #2026-41 received'), findsOneWidget);
+    expect(find.text('Purchase order'), findsNothing);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Reset'));
+    await tester.pumpAndSettle();
+    expect(controller.hasActiveMovementFilters, isFalse);
+    expect(find.text('Customer order #42'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SegmentedButton<String>),
+        matching: find.text('Stock Out'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.movementFilter, MovementType.stockOut);
+    await tester.enterText(txSearch, 'WTR-1001');
+    await tester.pumpAndSettle();
+    expect(find.text('No transactions found'), findsOneWidget);
+
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+    expect(controller.hasActiveMovementFilters, isFalse);
+    expect(find.text('Customer order #42'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Customer order #42'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Customer order #42'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductDetailPage), findsOneWidget);
+    expect(find.text('Stock Summary'), findsOneWidget);
+  });
+
+  testWidgets('Dashboard and Inventory expose stock in, stock out and history',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      AppConstants.rememberMeKey: true,
+      AppConstants.activeUserEmailKey: 'alex@stocka.app',
+      AppConstants.rememberedEmailKey: 'alex@stocka.app',
+    });
+    final controller = await ServiceLocator.createInventoryController();
+    final authController = await ServiceLocator.createAuthController();
+    await controller.loadAll();
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      StockaApp(
+        controller: controller,
+        authController: authController,
+        showSplash: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stock Management'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Stock In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select item for Stock In'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(StockItemPickerSheet),
+        matching: find.text('Bottled Drinking Water (24 Pack)'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm Stock In'), findsOneWidget);
+
+    await tester.tap(find.text('+25'));
+    await tester.pumpAndSettle();
+    expect(find.text('New balance: 85 pack'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirm Stock In'));
+    await tester.pumpAndSettle();
+    expect(controller.findById('prd-001')!.quantity, 85);
+
+    await tester.ensureVisible(find.text('View History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View History'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StockManagementPage), findsOneWidget);
+    expect(find.text('Transactions (5)'), findsOneWidget);
+    expect(find.text('PO #2026-41 received'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Inventory'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Stock management'));
+    await tester.pumpAndSettle();
+    expect(find.byType(StockManagementPage), findsOneWidget);
+    expect(find.text('Stock In / Out'), findsOneWidget);
   });
 }

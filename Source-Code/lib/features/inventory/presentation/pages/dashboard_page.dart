@@ -16,9 +16,11 @@ import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/stock_status_badge.dart';
 import '../../../../core/widgets/theme_mode_button.dart';
 import '../../domain/entities/product.dart';
+import '../../domain/entities/stock_movement.dart';
 import '../controllers/inventory_controller.dart';
 import '../widgets/category_image_card.dart';
 import '../widgets/stock_adjustment_sheet.dart';
+import '../widgets/stock_item_picker_sheet.dart';
 import '../widgets/stock_movement_tile.dart';
 import 'add_edit_product_page.dart';
 import 'product_detail_page.dart';
@@ -145,6 +147,59 @@ class DashboardPage extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: AppConstants.spaceLg),
+                  AnimatedEntrance(
+                    delayMs: 100,
+                    child: AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SectionHeader(
+                            title: 'Stock Management',
+                            actionLabel: 'View History',
+                            onAction: onNavigateToMovements,
+                          ),
+                          const SizedBox(height: AppConstants.spaceSm),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: FilledButton.tonalIcon(
+                                  onPressed: () => showQuickStockAdjustment(
+                                    context: context,
+                                    controller: controller,
+                                    type: MovementType.stockIn,
+                                  ),
+                                  icon: const Icon(Icons.add_rounded, size: 18),
+                                  label: const Text('Stock In'),
+                                  style: FilledButton.styleFrom(
+                                    minimumSize:
+                                        const Size.fromHeight(44),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppConstants.spaceMd),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => showQuickStockAdjustment(
+                                    context: context,
+                                    controller: controller,
+                                    type: MovementType.stockOut,
+                                  ),
+                                  icon:
+                                      const Icon(Icons.remove_rounded, size: 18),
+                                  label: const Text('Stock Out'),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize:
+                                        const Size.fromHeight(44),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppConstants.spaceXl),
@@ -293,7 +348,8 @@ class DashboardPage extends StatelessWidget {
                                             size: 18,
                                           ),
                                           onPressed: () =>
-                                              StockAdjustmentSheet.show(
+                                              StockAdjustmentSheet
+                                                  .showAndNotify(
                                             context: context,
                                             product: product,
                                             controller: controller,
@@ -342,7 +398,17 @@ class DashboardPage extends StatelessWidget {
                               padding: const EdgeInsets.only(
                                 bottom: AppConstants.spaceSm,
                               ),
-                              child: StockMovementTile(movement: movement),
+                              child: StockMovementTile(
+                                movement: movement,
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => ProductDetailPage(
+                                      productId: movement.productId,
+                                      controller: controller,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                       ],

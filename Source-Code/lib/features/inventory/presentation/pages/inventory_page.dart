@@ -18,6 +18,7 @@ import '../widgets/product_list_tile.dart';
 import '../widgets/stock_adjustment_sheet.dart';
 import 'add_edit_product_page.dart';
 import 'product_detail_page.dart';
+import 'stock_management_page.dart';
 
 /// Searchable, filterable catalog screen with studio banner artwork and responsive grid.
 class InventoryPage extends StatefulWidget {
@@ -67,6 +68,14 @@ class _InventoryPageState extends State<InventoryPage> {
     InventoryFilterSheet.show(context, widget.controller);
   }
 
+  void _openStockManagement() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => StockManagementPage(controller: widget.controller),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -90,6 +99,11 @@ class _InventoryPageState extends State<InventoryPage> {
               onPressed: _resetFilters,
               child: const Text('Reset'),
             ),
+          IconButton(
+            tooltip: 'Stock management',
+            icon: const Icon(Icons.swap_vert_rounded),
+            onPressed: _openStockManagement,
+          ),
           ThemeModeButton(
             themeMode: controller.themeMode,
             onToggle: controller.toggleThemeMode,

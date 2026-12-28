@@ -48,6 +48,7 @@ class InventoryController extends ChangeNotifier {
   StockStatus? _statusFilter;
   bool _expiredOnly = false;
   MovementType? _movementFilter;
+  String _movementSearchQuery = '';
   ThemeMode _themeMode = ThemeMode.system;
 
   List<Product> get products => List.unmodifiable(_products);
@@ -59,6 +60,7 @@ class InventoryController extends ChangeNotifier {
   StockStatus? get statusFilter => _statusFilter;
   bool get expiredOnly => _expiredOnly;
   MovementType? get movementFilter => _movementFilter;
+  String get movementSearchQuery => _movementSearchQuery;
   ThemeMode get themeMode => _themeMode;
 
   InventorySummary get summary => _getSummary(_products);
@@ -116,9 +118,46 @@ class InventoryController extends ChangeNotifier {
   }
 
   List<StockMovement> get filteredMovements {
-    if (_movementFilter == null) return movements;
-    return _movements.where((m) => m.type == _movementFilter).toList();
+    final tokens = _movementSearchQuery
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((token) => token.isNotEmpty)
+        .toList();
+    return _movements.where((m) {
+      final matchesType = _movementFilter == null || m.type == _movementFilter;
+      final haystack = [
+        m.productName,
+        m.productSku,
+        m.reason,
+        m.type.label,
+      ].join(' ').toLowerCase();
+      final matchesQuery =
+          tokens.isEmpty || tokens.every(haystack.contains);
+      return matchesType && matchesQuery;
+    }).toList();
   }
+
+  bool get hasActiveMovementFilters =>
+      _movementFilter != null || _movementSearchQuery.trim().isNotEmpty;
+
+  int get stockInUnits => _movements
+      .where((m) => m.type == MovementType.stockIn)
+      .fold(0, (sum, m) => sum + m.quantityChanged);
+
+  int get stockOutUnits => _movements
+      .where((m) => m.type == MovementType.stockOut)
+      .fold(0, (sum, m) => sum + m.quantityChanged);
+
+  int get stockInTransactionCount =>
+      _movements.where((m) => m.type == MovementType.stockIn).length;
+
+  int get stockOutTransactionCount =>
+      _movements.where((m) => m.type == MovementType.stockOut).length;
+
+  List<StockMovement> movementsForProduct(String productId) => _movements
+      .where((m) => m.productId == productId)
+      .toList(growable: false);
 
   Product? findById(String id) {
     for (final product in _products) {
@@ -178,6 +217,19 @@ class InventoryController extends ChangeNotifier {
   void setMovementFilter(MovementType? type) {
     if (_movementFilter == type) return;
     _movementFilter = type;
+    notifyListeners();
+  }
+
+  void setMovementSearchQuery(String query) {
+    if (_movementSearchQuery == query) return;
+    _movementSearchQuery = query;
+    notifyListeners();
+  }
+
+  void clearMovementFilters() {
+    if (_movementFilter == null && _movementSearchQuery.isEmpty) return;
+    _movementFilter = null;
+    _movementSearchQuery = '';
     notifyListeners();
   }
 

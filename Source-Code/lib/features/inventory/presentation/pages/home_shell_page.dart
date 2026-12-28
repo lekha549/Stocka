@@ -11,7 +11,7 @@ import 'add_edit_product_page.dart';
 import 'alerts_page.dart';
 import 'dashboard_page.dart';
 import 'inventory_page.dart';
-import 'movements_page.dart';
+import 'stock_management_page.dart';
 
 class HomeShellPage extends StatefulWidget {
   const HomeShellPage({
@@ -41,7 +41,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
   void _openMovements() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => MovementsPage(controller: widget.controller),
+        builder: (_) => StockManagementPage(
+          controller: widget.controller,
+          initialTabIndex: 1,
+        ),
       ),
     );
   }

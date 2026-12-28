@@ -5,6 +5,7 @@ import '../../../../core/utils/validators.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/stock_movement.dart';
 import '../controllers/inventory_controller.dart';
+import 'product_image.dart';
 
 /// Modal bottom sheet allowing quick Stock In / Stock Out adjustments.
 class StockAdjustmentSheet extends StatefulWidget {
@@ -37,6 +38,35 @@ class StockAdjustmentSheet extends StatefulWidget {
     );
   }
 
+  static Future<bool> showAndNotify({
+    required BuildContext context,
+    required Product product,
+    required InventoryController controller,
+    MovementType initialType = MovementType.stockIn,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await show(
+      context: context,
+      product: product,
+      controller: controller,
+      initialType: initialType,
+    );
+    if (confirmed != true) return false;
+
+    final updated = controller.findById(product.id);
+    final related = controller.movementsForProduct(product.id);
+    var message = 'Stock updated for ${product.name}';
+    if (updated != null && related.isNotEmpty) {
+      final latest = related.first;
+      final isIn = latest.type == MovementType.stockIn;
+      final sign = isIn ? '+' : '-';
+      message =
+          '${latest.type.label}: $sign${latest.quantityChanged} ${updated.unit} of ${updated.name} (now ${updated.quantity})';
+    }
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+    return true;
+  }
+
   @override
   State<StockAdjustmentSheet> createState() => _StockAdjustmentSheetState();
 }
@@ -48,6 +78,17 @@ class _StockAdjustmentSheetState extends State<StockAdjustmentSheet> {
   late MovementType _type = widget.initialType;
   bool _submitting = false;
   String? _errorText;
+
+  static const _stockInReasons = [
+    'Purchase order',
+    'Supplier restock',
+    'Customer return',
+  ];
+  static const _stockOutReasons = [
+    'Customer order',
+    'Store transfer',
+    'Damaged stock',
+  ];
 
   @override
   void dispose() {
@@ -88,6 +129,15 @@ class _StockAdjustmentSheetState extends State<StockAdjustmentSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final isIn = _type == MovementType.stockIn;
+    final parsedAmount = int.tryParse(_amountController.text.trim()) ?? 0;
+    final safeAmount = parsedAmount > 0 ? parsedAmount : 0;
+    final previewQty = isIn
+        ? widget.product.quantity + safeAmount
+        : widget.product.quantity - safeAmount;
+    final insufficient = previewQty < 0;
+    final accent = isIn ? theme.colorScheme.primary : theme.colorScheme.error;
+    final reasonSuggestions = isIn ? _stockInReasons : _stockOutReasons;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -114,16 +164,35 @@ class _StockAdjustmentSheetState extends State<StockAdjustmentSheet> {
                 ),
               ),
               const SizedBox(height: AppConstants.spaceLg),
-              Text(
-                'Adjust Stock',
-                style: theme.textTheme.titleLarge,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${widget.product.name} · Current: ${widget.product.quantity} ${widget.product.unit}',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+              Row(
+                children: [
+                  ProductImage(
+                    product: widget.product,
+                    size: 44,
+                    hero: false,
+                  ),
+                  const SizedBox(width: AppConstants.spaceMd),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Adjust Stock',
+                          style: theme.textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${widget.product.name} · Current: ${widget.product.quantity} ${widget.product.unit}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: AppConstants.spaceLg),
               SegmentedButton<MovementType>(
@@ -151,22 +220,65 @@ class _StockAdjustmentSheetState extends State<StockAdjustmentSheet> {
               TextFormField(
                 controller: _amountController,
                 keyboardType: TextInputType.number,
+                onChanged: (_) => setState(() => _errorText = null),
                 decoration: InputDecoration(
                   labelText: 'Quantity (${widget.product.unit})',
                   prefixIcon: const Icon(Icons.numbers_rounded),
                 ),
                 validator: (value) => Validators.positiveInt(value),
               ),
-              const SizedBox(height: AppConstants.spaceMd),
+              const SizedBox(height: AppConstants.spaceSm),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppConstants.spaceMd,
+                  vertical: AppConstants.spaceSm + 2,
+                ),
+                decoration: BoxDecoration(
+                  color: insufficient
+                      ? theme.colorScheme.errorContainer.withValues(alpha: 0.6)
+                      : accent.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      insufficient
+                          ? Icons.warning_amber_rounded
+                          : Icons.balance_rounded,
+                      size: 18,
+                      color: insufficient
+                          ? theme.colorScheme.error
+                          : accent,
+                    ),
+                    const SizedBox(width: AppConstants.spaceSm),
+                    Expanded(
+                      child: Text(
+                        insufficient
+                            ? 'Exceeds available stock (${widget.product.quantity} ${widget.product.unit} on hand)'
+                            : 'New balance: $previewQty ${widget.product.unit}',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: insufficient
+                              ? theme.colorScheme.error
+                              : accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppConstants.spaceSm),
               Wrap(
                 spacing: AppConstants.spaceSm,
                 children: [1, 5, 10, 25]
                     .map(
                       (preset) => ActionChip(
-                        label: Text('+$preset'),
+                        label: Text(isIn ? '+$preset' : '-$preset'),
                         onPressed: () {
-                          _amountController.text = '$preset';
-                          setState(() => _errorText = null);
+                          setState(() {
+                            _amountController.text = '$preset';
+                            _errorText = null;
+                          });
                         },
                       ),
                     )
@@ -181,6 +293,25 @@ class _StockAdjustmentSheetState extends State<StockAdjustmentSheet> {
                   prefixIcon: Icon(Icons.notes_rounded),
                 ),
                 textCapitalization: TextCapitalization.sentences,
+              ),
+              const SizedBox(height: AppConstants.spaceSm),
+              Wrap(
+                spacing: AppConstants.spaceSm,
+                runSpacing: AppConstants.spaceXs,
+                children: reasonSuggestions
+                    .map(
+                      (suggestion) => ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(suggestion),
+                        onPressed: () {
+                          setState(() {
+                            _reasonController.text = suggestion;
+                            _errorText = null;
+                          });
+                        },
+                      ),
+                    )
+                    .toList(),
               ),
               if (_errorText != null) ...[
                 const SizedBox(height: AppConstants.spaceMd),
@@ -208,9 +339,7 @@ class _StockAdjustmentSheetState extends State<StockAdjustmentSheet> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : Text(
-                        _type == MovementType.stockIn
-                            ? 'Confirm Stock In'
-                            : 'Confirm Stock Out',
+                        isIn ? 'Confirm Stock In' : 'Confirm Stock Out',
                       ),
               ),
             ],

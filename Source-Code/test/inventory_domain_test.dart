@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stocka/app/di/service_locator.dart';
 import 'package:stocka/core/constants/category_catalog.dart';
 import 'package:stocka/core/error/failures.dart';
 import 'package:stocka/core/utils/currency_formatter.dart';
@@ -249,6 +250,112 @@ void main() {
       );
       final reloaded = await repo.getProducts();
       expect(reloaded.any((p) => p.id == target.id), isFalse);
+    });
+  });
+
+  group('Stock management & transaction history', () {
+    test('stock in and stock out update balances and record transaction history',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = await ServiceLocator.createInventoryController();
+      await controller.loadAll();
+
+      final target = controller.products.firstWhere(
+        (p) => p.name == 'Canned Food Variety Pack',
+      );
+      final initialQty = target.quantity;
+      final initialMovCount = controller.movements.length;
+      final initialTargetMovements =
+          controller.movementsForProduct(target.id).length;
+      final initialInUnits = controller.stockInUnits;
+      final initialOutUnits = controller.stockOutUnits;
+
+      final inError = await controller.adjustStock(
+        productId: target.id,
+        type: MovementType.stockIn,
+        amount: 12,
+        reason: 'Purchase order #77',
+      );
+      expect(inError, isNull);
+      expect(controller.findById(target.id)!.quantity, initialQty + 12);
+      expect(controller.movements.length, initialMovCount + 1);
+      final inMovement = controller.movements.first;
+      expect(inMovement.type, MovementType.stockIn);
+      expect(inMovement.quantityChanged, 12);
+      expect(inMovement.previousQuantity, initialQty);
+      expect(inMovement.newQuantity, initialQty + 12);
+      expect(inMovement.reason, 'Purchase order #77');
+      expect(controller.stockInUnits, initialInUnits + 12);
+
+      final outError = await controller.adjustStock(
+        productId: target.id,
+        type: MovementType.stockOut,
+        amount: 20,
+        reason: 'Customer order #9',
+      );
+      expect(outError, isNull);
+      expect(controller.findById(target.id)!.quantity, initialQty - 8);
+      final outMovement = controller.movements.first;
+      expect(outMovement.type, MovementType.stockOut);
+      expect(outMovement.quantityChanged, 20);
+      expect(outMovement.previousQuantity, initialQty + 12);
+      expect(outMovement.newQuantity, initialQty - 8);
+      expect(outMovement.reason, 'Customer order #9');
+      expect(controller.stockOutUnits, initialOutUnits + 20);
+
+      final invalidError = await controller.adjustStock(
+        productId: target.id,
+        type: MovementType.stockOut,
+        amount: 500,
+        reason: 'Oversell',
+      );
+      expect(invalidError, isNotNull);
+      expect(controller.findById(target.id)!.quantity, initialQty - 8);
+      expect(controller.movements.length, initialMovCount + 2);
+
+      await controller.loadAll();
+      expect(controller.findById(target.id)!.quantity, initialQty - 8);
+      expect(controller.movements.length, initialMovCount + 2);
+      expect(
+        controller.movementsForProduct(target.id).length,
+        initialTargetMovements + 2,
+      );
+    });
+
+    test('transaction history filters by type and multi-token search and resets',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = await ServiceLocator.createInventoryController();
+      await controller.loadAll();
+
+      expect(controller.filteredMovements.length, controller.movements.length);
+      expect(controller.hasActiveMovementFilters, isFalse);
+
+      controller.setMovementFilter(MovementType.stockIn);
+      expect(controller.hasActiveMovementFilters, isTrue);
+      expect(controller.filteredMovements, isNotEmpty);
+      expect(
+        controller.filteredMovements.every(
+          (m) => m.type == MovementType.stockIn,
+        ),
+        isTrue,
+      );
+
+      controller.setMovementSearchQuery('water PO');
+      expect(controller.filteredMovements.length, 1);
+      expect(
+        controller.filteredMovements.single.productName,
+        'Bottled Drinking Water (24 Pack)',
+      );
+
+      controller.setMovementSearchQuery('no-such-transaction');
+      expect(controller.filteredMovements, isEmpty);
+
+      controller.clearMovementFilters();
+      expect(controller.movementFilter, isNull);
+      expect(controller.movementSearchQuery, isEmpty);
+      expect(controller.hasActiveMovementFilters, isFalse);
+      expect(controller.filteredMovements.length, controller.movements.length);
     });
   });
 

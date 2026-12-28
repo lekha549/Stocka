@@ -18,6 +18,7 @@ import '../widgets/product_list_tile.dart';
 import '../widgets/stock_adjustment_sheet.dart';
 import '../widgets/stock_movement_tile.dart';
 import 'add_edit_product_page.dart';
+import 'stock_management_page.dart';
 
 /// Detailed product view featuring banner imagery, Hero icon badge, and quick adjustments.
 class ProductDetailPage extends StatelessWidget {
@@ -203,7 +204,8 @@ class ProductDetailPage extends StatelessWidget {
                           children: [
                             Expanded(
                               child: FilledButton.icon(
-                                onPressed: () => StockAdjustmentSheet.show(
+                                onPressed: () =>
+                                    StockAdjustmentSheet.showAndNotify(
                                   context: context,
                                   product: product,
                                   controller: controller,
@@ -218,7 +220,7 @@ class ProductDetailPage extends StatelessWidget {
                               child: OutlinedButton.icon(
                                 onPressed: product.quantity <= 0
                                     ? null
-                                    : () => StockAdjustmentSheet.show(
+                                    : () => StockAdjustmentSheet.showAndNotify(
                                           context: context,
                                           product: product,
                                           controller: controller,
@@ -281,7 +283,21 @@ class ProductDetailPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppConstants.spaceXl),
-                SectionHeader(title: 'SKU Activity (${history.length})'),
+                SectionHeader(
+                  title: 'SKU Activity (${history.length})',
+                  actionLabel: history.isEmpty ? null : 'View all',
+                  onAction: history.isEmpty
+                      ? null
+                      : () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => StockManagementPage(
+                                controller: controller,
+                                initialTabIndex: 1,
+                                initialTransactionQuery: product.sku,
+                              ),
+                            ),
+                          ),
+                ),
                 const SizedBox(height: AppConstants.spaceSm),
                 if (history.isEmpty)
                   AppCard(
