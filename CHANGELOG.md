@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [efbe117] - 2026-12-28 18:59:51 IST
+
+- **Progression**: `d4f7133` --> `62b3b02` --> `efbe117`
+- **Old Commit Hash**: `d4f7133` (changelog commit: `62b3b02`)
+- **New Commit Hash**: `efbe117`
+- **Timestamp (IST)**: `2026-12-28 18:59:51 IST`
+- **Commit Message**: `feat(inventory): add automatic low stock alerts`
+
+### Progression Summary
+Added StockAlert entity and persistent automatic low-stock alert engine on InventoryController that tracks reorder-level crossings (creating/escalating alerts on drop to low or out of stock), deduplicates repeat alerts while low, auto-resolves on restock, re-arms on subsequent drops, and prunes on item delete/reset.
+Added low-stock warning SnackBar with View Alerts action (plus inline reorder-level warning in StockAdjustmentSheet) wired into Stock Out adjustments, Add/Edit Product saves, HomeShell background detection and a Dashboard notification badge button (Open alerts).
+Rebuilt AlertsPage with an Automatic Low Stock Alerts toggle switch, Active / All Alerts segmented history, Mark all read, and per-alert Restock, Mark read and Dismiss actions alongside the existing expired/low/out-of-stock sections.
+Verified flutter analyze (0 issues) and flutter test (30/30 passed), adding 2 domain tests and 2 widget tests covering threshold crossings, escalation, persistence, recovery, toggle/read/dismiss controls and UI alert-to-restock flows.
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__18-03-35.log (1118 bytes) is the newest log file, updated through 18:56:46 IST.
+It records Prompt 15 typed in the VS Code opencode window as "PROMPT 15-Low stock alert;show automatic alerts when stock become low.then commit" (with inline backspace corrections), followed by an unsubmitted draft of Prompt 16 (expiry alerts).
+The submitted Prompt 15 matches the committed automatic low stock alert engine, warning banner and Alerts page controls.
+All Dart code and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [d4f7133] - 2026-12-28 18:41:49 IST
 
 - **Progression**: `091278b` --> `3da8a80` --> `d4f7133`
