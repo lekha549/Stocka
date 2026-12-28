@@ -12,6 +12,12 @@ class AppConstants {
   static const String themeModeStorageKey = 'stocka_theme_mode_v1';
   static const String seededStorageKey = 'stocka_seeded_v1';
 
+  // Bundled offline-first visual assets
+  static const String dashboardHeroAsset = 'assets/images/dashboard_hero.jpg';
+  static const String inventoryBannerAsset = 'assets/images/inventory_banner.jpg';
+  static const String activityBannerAsset = 'assets/images/activity_banner.jpg';
+  static const String settingsBrandAsset = 'assets/images/settings_brand.jpg';
+
   // Responsive layout breakpoints (Material 3 window size classes)
   static const double compactBreakpoint = 600;
   static const double mediumBreakpoint = 840;
@@ -26,11 +32,11 @@ class AppConstants {
   static const double spaceXl = 24;
   static const double space2xl = 32;
 
-  // Radius tokens
-  static const double radiusSm = 8;
-  static const double radiusMd = 12;
-  static const double radiusLg = 16;
-  static const double radiusXl = 24;
+  // Radius tokens (generous modern rounded geometry)
+  static const double radiusSm = 10;
+  static const double radiusMd = 14;
+  static const double radiusLg = 20;
+  static const double radiusXl = 26;
 
   // Default inventory categories
   static const List<String> categories = [

@@ -10,7 +10,7 @@ import 'dashboard_page.dart';
 import 'inventory_page.dart';
 import 'movements_page.dart';
 
-/// Responsive navigation shell switching between bottom NavigationBar and NavigationRail.
+/// Responsive navigation shell with smooth animated tab transitions.
 class HomeShellPage extends StatefulWidget {
   const HomeShellPage({
     super.key,
@@ -39,23 +39,52 @@ class _HomeShellPageState extends State<HomeShellPage> {
     setState(() => _selectedIndex = 1);
   }
 
+  Widget _buildActivePage() {
+    final controller = widget.controller;
+    return switch (_selectedIndex) {
+      0 => DashboardPage(
+          key: const ValueKey('tab-dashboard'),
+          controller: controller,
+          onNavigateToInventory: _goToInventory,
+          onNavigateToMovements: () => setState(() => _selectedIndex = 2),
+        ),
+      1 => InventoryPage(
+          key: const ValueKey('tab-inventory'),
+          controller: controller,
+        ),
+      2 => MovementsPage(
+          key: const ValueKey('tab-movements'),
+          controller: controller,
+        ),
+      _ => SettingsPage(
+          key: const ValueKey('tab-settings'),
+          controller: controller,
+        ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final controller = widget.controller;
     final sizeClass = ResponsiveLayout.of(context);
     final useRail = sizeClass != ScreenSizeClass.compact;
     final extendRail = sizeClass == ScreenSizeClass.expanded;
 
-    final pages = [
-      DashboardPage(
-        controller: controller,
-        onNavigateToInventory: _goToInventory,
-        onNavigateToMovements: () => setState(() => _selectedIndex = 2),
-      ),
-      InventoryPage(controller: controller),
-      MovementsPage(controller: controller),
-      SettingsPage(controller: controller),
-    ];
+    final animatedBody = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 280),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final slide = Tween<Offset>(
+          begin: const Offset(0, 0.02),
+          end: Offset.zero,
+        ).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(position: slide, child: child),
+        );
+      },
+      child: _buildActivePage(),
+    );
 
     final showFab = _selectedIndex == 0 || _selectedIndex == 1;
     final fab = showFab
@@ -108,22 +137,14 @@ class _HomeShellPageState extends State<HomeShellPage> {
               ],
             ),
             const VerticalDivider(width: 1),
-            Expanded(
-              child: IndexedStack(
-                index: _selectedIndex,
-                children: pages,
-              ),
-            ),
+            Expanded(child: animatedBody),
           ],
         ),
       );
     }
 
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: pages,
-      ),
+      body: animatedBody,
       floatingActionButton: fab,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,

@@ -2,11 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/animated_entrance.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
 
-/// Form page for creating a new product or editing an existing SKU.
+/// Polished rounded form page for creating or editing an inventory SKU.
 class AddEditProductPage extends StatefulWidget {
   const AddEditProductPage({
     super.key,
@@ -137,135 +140,179 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
               AppConstants.space2xl,
             ),
             children: [
-              TextFormField(
-                controller: _nameController,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Product Name *',
-                  hintText: 'e.g. Wireless Barcode Scanner',
-                ),
-                validator: (v) =>
-                    Validators.requiredText(v, label: 'Product name'),
-              ),
-              const SizedBox(height: AppConstants.spaceMd),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _skuController,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(
-                        labelText: 'SKU *',
-                        hintText: 'e.g. ELC-2040',
-                      ),
-                      validator: (v) =>
-                          Validators.requiredText(v, label: 'SKU'),
-                    ),
-                  ),
-                  const SizedBox(width: AppConstants.spaceMd),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _category,
-                      decoration: const InputDecoration(labelText: 'Category'),
-                      items: AppConstants.categories
-                          .map(
-                            (c) => DropdownMenuItem(value: c, child: Text(c)),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) setState(() => _category = value);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppConstants.spaceMd),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _quantityController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Quantity *',
-                      ),
-                      validator: (v) => Validators.nonNegativeInt(v),
-                    ),
-                  ),
-                  const SizedBox(width: AppConstants.spaceMd),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _unit,
-                      decoration: const InputDecoration(labelText: 'Unit'),
-                      items: AppConstants.units
-                          .map(
-                            (u) => DropdownMenuItem(value: u, child: Text(u)),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) setState(() => _unit = value);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppConstants.spaceMd),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _priceController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Unit Price (\$) *',
-                        hintText: '0.00',
-                      ),
-                      validator: (v) => Validators.nonNegativeDouble(v),
-                    ),
-                  ),
-                  const SizedBox(width: AppConstants.spaceMd),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _reorderController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Reorder Level *',
-                      ),
-                      validator: (v) => Validators.nonNegativeInt(
-                        v,
-                        label: 'Reorder level',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppConstants.spaceMd),
-              TextFormField(
-                controller: _supplierController,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Supplier (optional)',
-                  hintText: 'e.g. VoltEdge Supply',
+              AnimatedEntrance(
+                child: ScreenHeroBanner(
+                  assetPath: AppConstants.dashboardHeroAsset,
+                  eyebrow: _isEditing ? 'UPDATE SKU' : 'NEW INVENTORY ITEM',
+                  icon: _isEditing
+                      ? Icons.edit_note_rounded
+                      : Icons.add_box_rounded,
+                  title: _isEditing ? 'Edit SKU Details' : 'Create a New SKU',
+                  subtitle:
+                      'Keep pricing, reorder thresholds, and storage locations accurate offline.',
+                  height: 132,
                 ),
               ),
-              const SizedBox(height: AppConstants.spaceMd),
-              TextFormField(
-                controller: _locationController,
-                decoration: const InputDecoration(
-                  labelText: 'Bin / Shelf Location (optional)',
-                  hintText: 'e.g. Aisle A · Bin 4',
-                ),
-              ),
-              const SizedBox(height: AppConstants.spaceMd),
-              TextFormField(
-                controller: _notesController,
-                maxLines: 3,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Notes (optional)',
-                  alignLabelWithHint: true,
+              const SizedBox(height: AppConstants.spaceLg),
+              AnimatedEntrance(
+                delayMs: 80,
+                child: AppCard(
+                  padding: const EdgeInsets.all(AppConstants.spaceLg),
+                  child: Column(
+                    children: [
+                      TextFormField(
+                        controller: _nameController,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(
+                          labelText: 'Product Name *',
+                          hintText: 'e.g. Wireless Barcode Scanner',
+                          prefixIcon: Icon(Icons.label_outline_rounded),
+                        ),
+                        validator: (v) =>
+                            Validators.requiredText(v, label: 'Product name'),
+                      ),
+                      const SizedBox(height: AppConstants.spaceMd),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _skuController,
+                              textCapitalization: TextCapitalization.characters,
+                              decoration: const InputDecoration(
+                                labelText: 'SKU *',
+                                hintText: 'ELC-2040',
+                                prefixIcon: Icon(Icons.qr_code_rounded),
+                              ),
+                              validator: (v) =>
+                                  Validators.requiredText(v, label: 'SKU'),
+                            ),
+                          ),
+                          const SizedBox(width: AppConstants.spaceMd),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: _category,
+                              decoration:
+                                  const InputDecoration(labelText: 'Category'),
+                              items: AppConstants.categories
+                                  .map(
+                                    (c) => DropdownMenuItem(
+                                      value: c,
+                                      child: Text(c),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() => _category = value);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppConstants.spaceMd),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _quantityController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Quantity *',
+                                prefixIcon: Icon(Icons.layers_outlined),
+                              ),
+                              validator: (v) => Validators.nonNegativeInt(v),
+                            ),
+                          ),
+                          const SizedBox(width: AppConstants.spaceMd),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: _unit,
+                              decoration:
+                                  const InputDecoration(labelText: 'Unit'),
+                              items: AppConstants.units
+                                  .map(
+                                    (u) => DropdownMenuItem(
+                                      value: u,
+                                      child: Text(u),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() => _unit = value);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppConstants.spaceMd),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _priceController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              decoration: const InputDecoration(
+                                labelText: 'Unit Price (\$) *',
+                                hintText: '0.00',
+                                prefixIcon: Icon(Icons.attach_money_rounded),
+                              ),
+                              validator: (v) => Validators.nonNegativeDouble(v),
+                            ),
+                          ),
+                          const SizedBox(width: AppConstants.spaceMd),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _reorderController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Reorder Level *',
+                                prefixIcon: Icon(Icons.flag_outlined),
+                              ),
+                              validator: (v) => Validators.nonNegativeInt(
+                                v,
+                                label: 'Reorder level',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppConstants.spaceMd),
+                      TextFormField(
+                        controller: _supplierController,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(
+                          labelText: 'Supplier (optional)',
+                          hintText: 'e.g. VoltEdge Supply',
+                          prefixIcon: Icon(Icons.local_shipping_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: AppConstants.spaceMd),
+                      TextFormField(
+                        controller: _locationController,
+                        decoration: const InputDecoration(
+                          labelText: 'Bin / Shelf Location (optional)',
+                          hintText: 'e.g. Aisle A · Bin 4',
+                          prefixIcon: Icon(Icons.location_on_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: AppConstants.spaceMd),
+                      TextFormField(
+                        controller: _notesController,
+                        maxLines: 3,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(
+                          labelText: 'Notes (optional)',
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: AppConstants.spaceXl),

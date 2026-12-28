@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../constants/app_constants.dart';
+import '../theme/app_colors.dart';
 import 'app_card.dart';
 
-/// Compact KPI stat card displayed on the dashboard and overview headers.
+/// Polished KPI stat card with tinted squircle icon and soft blue elevation.
 class MetricStatCard extends StatelessWidget {
   const MetricStatCard({
     super.key,
@@ -25,7 +26,11 @@ class MetricStatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final accent = accentColor ?? theme.colorScheme.primary;
+    final badgeBg = accentColor != null
+        ? accent.withValues(alpha: isDark ? 0.22 : 0.12)
+        : (isDark ? theme.colorScheme.primaryContainer : AppColors.softBlueWash);
 
     return AppCard(
       onTap: onTap,
@@ -37,28 +42,36 @@ class MetricStatCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(AppConstants.spaceSm),
+                padding: const EdgeInsets.all(AppConstants.spaceSm + 2),
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.12),
+                  color: badgeBg,
                   borderRadius: BorderRadius.circular(AppConstants.radiusMd),
                 ),
                 child: Icon(icon, size: 20, color: accent),
               ),
               const Spacer(),
               if (onTap != null)
-                Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 13,
-                  color: theme.colorScheme.onSurfaceVariant,
+                Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest
+                        .withValues(alpha: 0.55),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 13,
+                    color: theme.colorScheme.primary,
+                  ),
                 ),
             ],
           ),
-          const SizedBox(height: AppConstants.spaceMd),
+          const SizedBox(height: AppConstants.spaceMd + 2),
           Text(
             value,
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
+              letterSpacing: -0.5,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -68,18 +81,18 @@ class MetricStatCard extends StatelessWidget {
             label,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
           if (subtitle != null) ...[
-            const SizedBox(height: AppConstants.spaceXs),
+            const SizedBox(height: AppConstants.spaceXs + 2),
             Text(
               subtitle!,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: accent,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

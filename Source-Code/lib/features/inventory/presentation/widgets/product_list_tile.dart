@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/stock_status_badge.dart';
 import '../../domain/entities/product.dart';
 
-/// Reusable inventory row/card displaying SKU metadata, health, and quick adjust.
+/// Polished rounded SKU card with soft blue icon squircle, Hero animation, and quick adjust.
 class ProductListTile extends StatelessWidget {
   const ProductListTile({
     super.key,
@@ -19,12 +20,12 @@ class ProductListTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onQuickAdjust;
 
-  IconData _categoryIcon(String category) => switch (category) {
-        'Electronics' => Icons.memory_rounded,
+  static IconData iconForCategory(String category) => switch (category) {
+        'Electronics' => Icons.devices_other_rounded,
         'Accessories' => Icons.headphones_rounded,
         'Packaging' => Icons.inventory_2_rounded,
-        'Stationery' => Icons.description_rounded,
-        'Hardware' => Icons.construction_rounded,
+        'Stationery' => Icons.article_rounded,
+        'Hardware' => Icons.handyman_rounded,
         'Apparel' => Icons.checkroom_rounded,
         _ => Icons.category_rounded,
       };
@@ -32,22 +33,33 @@ class ProductListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final iconBg =
+        isDark ? theme.colorScheme.primaryContainer : AppColors.softBlueWash;
+
     return AppCard(
       onTap: onTap,
       padding: const EdgeInsets.all(AppConstants.spaceLg - 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-            ),
-            child: Icon(
-              _categoryIcon(product.category),
-              color: theme.colorScheme.primary,
+          Hero(
+            tag: 'sku-icon-${product.id}',
+            child: Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(AppConstants.radiusMd + 2),
+                border: Border.all(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.14),
+                ),
+              ),
+              child: Icon(
+                iconForCategory(product.category),
+                color: theme.colorScheme.primary,
+                size: 24,
+              ),
             ),
           ),
           const SizedBox(width: AppConstants.spaceMd),
@@ -68,6 +80,7 @@ class ProductListTile extends StatelessWidget {
                   '${product.sku} · ${product.category}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -82,7 +95,8 @@ class ProductListTile extends StatelessWidget {
                     Text(
                       CurrencyFormatter.format(product.unitPrice),
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -110,6 +124,13 @@ class ProductListTile extends StatelessWidget {
               IconButton.filledTonal(
                 tooltip: 'Adjust stock',
                 visualDensity: VisualDensity.compact,
+                style: IconButton.styleFrom(
+                  backgroundColor: iconBg,
+                  foregroundColor: theme.colorScheme.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
                 onPressed: onQuickAdjust,
                 icon: const Icon(Icons.swap_vert_rounded, size: 18),
               ),

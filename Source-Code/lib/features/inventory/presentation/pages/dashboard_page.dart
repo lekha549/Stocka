@@ -1,11 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/animated_entrance.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_search_bar.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/metric_stat_card.dart';
 import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/stock_status_badge.dart';
 import '../../../../core/widgets/theme_mode_button.dart';
@@ -16,7 +20,7 @@ import '../widgets/stock_movement_tile.dart';
 import 'add_edit_product_page.dart';
 import 'product_detail_page.dart';
 
-/// Executive overview screen with KPI grid, low-stock alerts, and activity feed.
+/// Executive overview screen featuring hero banner artwork, animated KPIs, and alerts.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({
     super.key,
@@ -39,22 +43,11 @@ class DashboardPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
+        title: const Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                Icons.inventory_2_rounded,
-                color: theme.colorScheme.onPrimary,
-                size: 18,
-              ),
-            ),
-            const SizedBox(width: AppConstants.spaceSm + 2),
-            const Text('Stocka'),
+            AppBrandBadge(size: 34),
+            SizedBox(width: AppConstants.spaceSm + 2),
+            Text('Stocka'),
           ],
         ),
         actions: [
@@ -76,205 +69,249 @@ class DashboardPage extends StatelessWidget {
                   pad,
                   AppConstants.spaceSm,
                   pad,
-                  96,
+                  104,
                 ),
                 children: [
-                  Text(
-                    'Inventory Overview',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Real-time local stock snapshot across all categories',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                  AnimatedEntrance(
+                    delayMs: 0,
+                    child: ScreenHeroBanner(
+                      assetPath: AppConstants.dashboardHeroAsset,
+                      eyebrow: 'LIVE SNAPSHOT',
+                      icon: Icons.auto_awesome_rounded,
+                      title: 'Inventory Overview',
+                      subtitle:
+                          '${summary.totalSkus} active SKUs valued at ${CurrencyFormatter.compact(summary.totalValue)} across ${summary.categoryCounts.length} categories',
+                      height: 168,
                     ),
                   ),
                   const SizedBox(height: AppConstants.spaceLg),
-                  _KpiGrid(
-                    columns: columns,
-                    cards: [
-                      MetricStatCard(
-                        label: 'Total SKUs',
-                        value: '${summary.totalSkus}',
-                        icon: Icons.qr_code_2_rounded,
-                        subtitle: '${summary.categoryCounts.length} categories',
-                        onTap: () => onNavigateToInventory(),
-                      ),
-                      MetricStatCard(
-                        label: 'Units On Hand',
-                        value: '${summary.totalUnits}',
-                        icon: Icons.layers_rounded,
-                        accentColor: theme.colorScheme.secondary,
-                        subtitle: 'Ready to ship',
-                        onTap: () => onNavigateToInventory(),
-                      ),
-                      MetricStatCard(
-                        label: 'Stock Value',
-                        value: CurrencyFormatter.compact(summary.totalValue),
-                        icon: Icons.account_balance_wallet_rounded,
-                        accentColor: const Color(0xFF15803D),
-                        subtitle: CurrencyFormatter.format(summary.totalValue),
-                        onTap: () => onNavigateToInventory(),
-                      ),
-                      MetricStatCard(
-                        label: 'Needs Restock',
-                        value: '${summary.alertCount}',
-                        icon: Icons.warning_amber_rounded,
-                        accentColor: summary.outOfStockCount > 0
-                            ? const Color(0xFFB91C1C)
-                            : const Color(0xFFB45309),
-                        subtitle:
-                            '${summary.outOfStockCount} out · ${summary.lowStockCount} low',
-                        onTap: () => onNavigateToInventory(
-                          statusFilter: summary.outOfStockCount > 0
-                              ? StockStatus.outOfStock
-                              : StockStatus.lowStock,
+                  AnimatedEntrance(
+                    delayMs: 80,
+                    child: _KpiGrid(
+                      columns: columns,
+                      cards: [
+                        MetricStatCard(
+                          label: 'Total SKUs',
+                          value: '${summary.totalSkus}',
+                          icon: Icons.qr_code_2_rounded,
+                          subtitle:
+                              '${summary.categoryCounts.length} categories',
+                          onTap: () => onNavigateToInventory(),
                         ),
-                      ),
-                    ],
+                        MetricStatCard(
+                          label: 'Units On Hand',
+                          value: '${summary.totalUnits}',
+                          icon: Icons.layers_rounded,
+                          accentColor: AppColors.secondary,
+                          subtitle: 'Ready to ship',
+                          onTap: () => onNavigateToInventory(),
+                        ),
+                        MetricStatCard(
+                          label: 'Stock Value',
+                          value: CurrencyFormatter.compact(summary.totalValue),
+                          icon: Icons.account_balance_wallet_rounded,
+                          accentColor: const Color(0xFF047857),
+                          subtitle:
+                              CurrencyFormatter.format(summary.totalValue),
+                          onTap: () => onNavigateToInventory(),
+                        ),
+                        MetricStatCard(
+                          label: 'Needs Restock',
+                          value: '${summary.alertCount}',
+                          icon: Icons.notifications_active_rounded,
+                          accentColor: summary.outOfStockCount > 0
+                              ? AppColors.outOfStock
+                              : AppColors.lowStock,
+                          subtitle:
+                              '${summary.outOfStockCount} out · ${summary.lowStockCount} low',
+                          onTap: () => onNavigateToInventory(
+                            statusFilter: summary.outOfStockCount > 0
+                                ? StockStatus.outOfStock
+                                : StockStatus.lowStock,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: AppConstants.spaceXl),
                   if (summary.categoryCounts.isNotEmpty) ...[
-                    const SectionHeader(title: 'Category Breakdown'),
-                    const SizedBox(height: AppConstants.spaceSm),
-                    _CategoryBreakdownCard(
-                      totalSkus: summary.totalSkus,
-                      categoryCounts: summary.categoryCounts,
-                    ),
-                    const SizedBox(height: AppConstants.spaceXl),
-                  ],
-                  SectionHeader(
-                    title: 'Attention Required',
-                    actionLabel: alerts.isEmpty ? null : 'View all',
-                    onAction: alerts.isEmpty
-                        ? null
-                        : () => onNavigateToInventory(
-                              statusFilter: StockStatus.lowStock,
-                            ),
-                  ),
-                  const SizedBox(height: AppConstants.spaceSm),
-                  if (alerts.isEmpty)
-                    AppCard(
-                      child: Row(
+                    AnimatedEntrance(
+                      delayMs: 140,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Icon(
-                            Icons.verified_rounded,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: AppConstants.spaceMd),
-                          Expanded(
-                            child: Text(
-                              'All items are above their reorder levels.',
-                              style: theme.textTheme.bodyMedium,
-                            ),
+                          const SectionHeader(title: 'Category Breakdown'),
+                          const SizedBox(height: AppConstants.spaceSm),
+                          _CategoryBreakdownCard(
+                            totalSkus: summary.totalSkus,
+                            categoryCounts: summary.categoryCounts,
                           ),
                         ],
                       ),
-                    )
-                  else
-                    ...alerts.take(4).map(
-                          (product) => Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppConstants.spaceSm,
-                            ),
-                            child: AppCard(
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => ProductDetailPage(
-                                    productId: product.id,
-                                    controller: controller,
+                    ),
+                    const SizedBox(height: AppConstants.spaceXl),
+                  ],
+                  AnimatedEntrance(
+                    delayMs: 200,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SectionHeader(
+                          title: 'Attention Required',
+                          actionLabel: alerts.isEmpty ? null : 'View all',
+                          onAction: alerts.isEmpty
+                              ? null
+                              : () => onNavigateToInventory(
+                                    statusFilter: StockStatus.lowStock,
+                                  ),
+                        ),
+                        const SizedBox(height: AppConstants.spaceSm),
+                        if (alerts.isEmpty)
+                          AppCard(
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.inStockBg,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.verified_rounded,
+                                    color: AppColors.inStock,
+                                    size: 20,
                                   ),
                                 ),
-                              ),
-                              padding: const EdgeInsets.all(
-                                AppConstants.spaceMd + 2,
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          product.name,
-                                          style: theme.textTheme.titleSmall
-                                              ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                const SizedBox(width: AppConstants.spaceMd),
+                                Expanded(
+                                  child: Text(
+                                    'All items are comfortably above their reorder levels.',
+                                    style: theme.textTheme.bodyMedium,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          ...alerts.take(4).map(
+                                (product) => Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: AppConstants.spaceSm,
+                                  ),
+                                  child: AppCard(
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => ProductDetailPage(
+                                          productId: product.id,
+                                          controller: controller,
                                         ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          '${product.quantity} ${product.unit} left · Reorder at ${product.reorderLevel}',
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                            color: theme
-                                                .colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    padding: const EdgeInsets.all(
+                                      AppConstants.spaceMd + 2,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                product.name,
+                                                style: theme
+                                                    .textTheme.titleSmall
+                                                    ?.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                '${product.quantity} ${product.unit} left · Reorder at ${product.reorderLevel}',
+                                                style: theme.textTheme.bodySmall
+                                                    ?.copyWith(
+                                                  color: theme.colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(
+                                          width: AppConstants.spaceSm,
+                                        ),
+                                        StockStatusBadge(
+                                          status: product.status,
+                                          compact: true,
+                                        ),
+                                        const SizedBox(
+                                          width: AppConstants.spaceXs,
+                                        ),
+                                        IconButton.filledTonal(
+                                          tooltip: 'Restock item',
+                                          visualDensity: VisualDensity.compact,
+                                          icon: const Icon(
+                                            Icons.add_rounded,
+                                            size: 18,
+                                          ),
+                                          onPressed: () =>
+                                              StockAdjustmentSheet.show(
+                                            context: context,
+                                            product: product,
+                                            controller: controller,
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: AppConstants.spaceSm),
-                                  StockStatusBadge(
-                                    status: product.status,
-                                    compact: true,
-                                  ),
-                                  const SizedBox(width: AppConstants.spaceXs),
-                                  IconButton(
-                                    tooltip: 'Restock item',
-                                    icon: const Icon(
-                                      Icons.add_box_rounded,
-                                    ),
-                                    color: theme.colorScheme.primary,
-                                    onPressed: () => StockAdjustmentSheet.show(
-                                      context: context,
-                                      product: product,
-                                      controller: controller,
-                                    ),
-                                  ),
-                                ],
+                                ),
+                              ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppConstants.spaceXl),
+                  AnimatedEntrance(
+                    delayMs: 260,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SectionHeader(
+                          title: 'Recent Activity',
+                          actionLabel:
+                              recentMovements.isEmpty ? null : 'See log',
+                          onAction: recentMovements.isEmpty
+                              ? null
+                              : onNavigateToMovements,
+                        ),
+                        const SizedBox(height: AppConstants.spaceSm),
+                        if (recentMovements.isEmpty)
+                          EmptyStateView(
+                            icon: Icons.history_rounded,
+                            title: 'No activity yet',
+                            message:
+                                'Add products or adjust stock counts to build your audit trail.',
+                            actionLabel: 'Add Product',
+                            onAction: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    AddEditProductPage(controller: controller),
                               ),
                             ),
+                          )
+                        else
+                          ...recentMovements.map(
+                            (movement) => Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppConstants.spaceSm,
+                              ),
+                              child: StockMovementTile(movement: movement),
+                            ),
                           ),
-                        ),
-                  const SizedBox(height: AppConstants.spaceXl),
-                  SectionHeader(
-                    title: 'Recent Activity',
-                    actionLabel: recentMovements.isEmpty ? null : 'See log',
-                    onAction:
-                        recentMovements.isEmpty ? null : onNavigateToMovements,
-                  ),
-                  const SizedBox(height: AppConstants.spaceSm),
-                  if (recentMovements.isEmpty)
-                    EmptyStateView(
-                      icon: Icons.history_rounded,
-                      title: 'No activity yet',
-                      message:
-                          'Add products or adjust stock counts to build your audit trail.',
-                      actionLabel: 'Add Product',
-                      onAction: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              AddEditProductPage(controller: controller),
-                        ),
-                      ),
-                    )
-                  else
-                    ...recentMovements.map(
-                      (movement) => Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: AppConstants.spaceSm,
-                        ),
-                        child: StockMovementTile(movement: movement),
-                      ),
+                      ],
                     ),
+                  ),
                 ],
               );
             },
@@ -339,7 +376,7 @@ class _CategoryBreakdownCard extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < entries.length; i++) ...[
-            if (i > 0) const SizedBox(height: AppConstants.spaceMd),
+            if (i > 0) const SizedBox(height: AppConstants.spaceMd + 2),
             Builder(
               builder: (context) {
                 final entry = entries[i];
@@ -353,26 +390,35 @@ class _CategoryBreakdownCard extends StatelessWidget {
                           child: Text(
                             entry.key,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
                         Text(
                           '${entry.value} SKU${entry.value == 1 ? '' : 's'}',
                           style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 7),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: ratio,
-                        minHeight: 7,
-                        backgroundColor:
-                            theme.colorScheme.surfaceContainerHighest,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: ratio),
+                        duration: Duration(milliseconds: 520 + (i * 90)),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, animatedValue, _) {
+                          return LinearProgressIndicator(
+                            value: animatedValue,
+                            minHeight: 8,
+                            color: theme.colorScheme.primary,
+                            backgroundColor:
+                                theme.colorScheme.primaryContainer,
+                          );
+                        },
                       ),
                     ),
                   ],

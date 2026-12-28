@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/widgets/animated_entrance.dart';
 import '../../../../core/widgets/app_search_bar.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../../../core/widgets/theme_mode_button.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
@@ -13,7 +15,7 @@ import '../widgets/stock_adjustment_sheet.dart';
 import 'add_edit_product_page.dart';
 import 'product_detail_page.dart';
 
-/// Searchable, filterable catalog screen supporting list & responsive grid layout.
+/// Searchable, filterable catalog screen with studio banner artwork and responsive grid.
 class InventoryPage extends StatefulWidget {
   const InventoryPage({
     super.key,
@@ -80,68 +82,90 @@ class _InventoryPageState extends State<InventoryPage> {
         ],
       ),
       body: ResponsiveContentFrame(
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(pad, AppConstants.spaceXs, pad, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppSearchBar(
-                    controller: _searchController,
-                    onChanged: controller.setSearchQuery,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final useTwoColumns = constraints.maxWidth >= 760;
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    pad,
+                    AppConstants.spaceXs,
+                    pad,
+                    AppConstants.spaceMd,
                   ),
-                  const SizedBox(height: AppConstants.spaceMd),
-                  CategoryFilterChips(
-                    categories: controller.availableCategories,
-                    selected: controller.selectedCategory,
-                    onSelected: controller.setSelectedCategory,
-                  ),
-                  const SizedBox(height: AppConstants.spaceSm),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _StatusFilterChip(
-                          label: 'All Status',
-                          selected: controller.statusFilter == null,
-                          onTap: () => controller.setStatusFilter(null),
+                        AnimatedEntrance(
+                          child: ScreenHeroBanner(
+                            assetPath: AppConstants.inventoryBannerAsset,
+                            eyebrow: 'PRODUCT CATALOG',
+                            icon: Icons.inventory_2_rounded,
+                            title: 'Smart Stock List',
+                            subtitle:
+                                'Browse ${controller.products.length} tracked SKUs, filter health, and adjust counts in one tap',
+                            height: 138,
+                            lightOverlay: true,
+                          ),
                         ),
-                        const SizedBox(width: AppConstants.spaceSm),
-                        _StatusFilterChip(
-                          label: 'In Stock',
-                          selected:
-                              controller.statusFilter == StockStatus.inStock,
-                          onTap: () =>
-                              controller.setStatusFilter(StockStatus.inStock),
+                        const SizedBox(height: AppConstants.spaceMd),
+                        AppSearchBar(
+                          controller: _searchController,
+                          onChanged: controller.setSearchQuery,
                         ),
-                        const SizedBox(width: AppConstants.spaceSm),
-                        _StatusFilterChip(
-                          label: 'Low Stock',
-                          selected:
-                              controller.statusFilter == StockStatus.lowStock,
-                          onTap: () =>
-                              controller.setStatusFilter(StockStatus.lowStock),
+                        const SizedBox(height: AppConstants.spaceMd),
+                        CategoryFilterChips(
+                          categories: controller.availableCategories,
+                          selected: controller.selectedCategory,
+                          onSelected: controller.setSelectedCategory,
                         ),
-                        const SizedBox(width: AppConstants.spaceSm),
-                        _StatusFilterChip(
-                          label: 'Out of Stock',
-                          selected:
-                              controller.statusFilter == StockStatus.outOfStock,
-                          onTap: () => controller
-                              .setStatusFilter(StockStatus.outOfStock),
+                        const SizedBox(height: AppConstants.spaceSm),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _StatusFilterChip(
+                                label: 'All Status',
+                                selected: controller.statusFilter == null,
+                                onTap: () => controller.setStatusFilter(null),
+                              ),
+                              const SizedBox(width: AppConstants.spaceSm),
+                              _StatusFilterChip(
+                                label: 'In Stock',
+                                selected: controller.statusFilter ==
+                                    StockStatus.inStock,
+                                onTap: () => controller
+                                    .setStatusFilter(StockStatus.inStock),
+                              ),
+                              const SizedBox(width: AppConstants.spaceSm),
+                              _StatusFilterChip(
+                                label: 'Low Stock',
+                                selected: controller.statusFilter ==
+                                    StockStatus.lowStock,
+                                onTap: () => controller
+                                    .setStatusFilter(StockStatus.lowStock),
+                              ),
+                              const SizedBox(width: AppConstants.spaceSm),
+                              _StatusFilterChip(
+                                label: 'Out of Stock',
+                                selected: controller.statusFilter ==
+                                    StockStatus.outOfStock,
+                                onTap: () => controller
+                                    .setStatusFilter(StockStatus.outOfStock),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppConstants.spaceSm),
-                ],
-              ),
-            ),
-            const Divider(),
-            Expanded(
-              child: items.isEmpty
-                  ? EmptyStateView(
+                ),
+                if (items.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyStateView(
                       icon: Icons.inventory_2_outlined,
                       title: hasActiveFilters
                           ? 'No matching products'
@@ -151,48 +175,42 @@ class _InventoryPageState extends State<InventoryPage> {
                           : 'Tap Add Product to start tracking SKUs, stock levels, and value.',
                       actionLabel: hasActiveFilters ? null : 'Add Product',
                       onAction: hasActiveFilters ? null : _openAddProduct,
-                    )
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        final useTwoColumns = constraints.maxWidth >= 760;
-                        if (!useTwoColumns) {
-                          return ListView.separated(
-                            padding: EdgeInsets.fromLTRB(
-                              pad,
-                              AppConstants.spaceMd,
-                              pad,
-                              96,
-                            ),
-                            itemCount: items.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: AppConstants.spaceSm),
-                            itemBuilder: (context, index) =>
-                                _buildTile(items[index]),
-                          );
-                        }
-
-                        return GridView.builder(
-                          padding: EdgeInsets.fromLTRB(
-                            pad,
-                            AppConstants.spaceMd,
-                            pad,
-                            96,
-                          ),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: AppConstants.spaceMd,
-                            crossAxisSpacing: AppConstants.spaceMd,
-                            mainAxisExtent: 124,
-                          ),
-                          itemCount: items.length,
-                          itemBuilder: (context, index) =>
-                              _buildTile(items[index]),
-                        );
-                      },
                     ),
-            ),
-          ],
+                  )
+                else if (useTwoColumns)
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(pad, 0, pad, 104),
+                    sliver: SliverGrid.builder(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: AppConstants.spaceMd,
+                        crossAxisSpacing: AppConstants.spaceMd,
+                        mainAxisExtent: 128,
+                      ),
+                      itemCount: items.length,
+                      itemBuilder: (context, index) => AnimatedEntrance(
+                        delayMs: (index * 35).clamp(0, 260),
+                        child: _buildTile(items[index]),
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(pad, 0, pad, 104),
+                    sliver: SliverList.separated(
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppConstants.spaceSm + 2),
+                      itemBuilder: (context, index) => AnimatedEntrance(
+                        delayMs: (index * 35).clamp(0, 260),
+                        child: _buildTile(items[index]),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -241,6 +259,7 @@ class _StatusFilterChip extends StatelessWidget {
     return FilterChip(
       label: Text(label),
       selected: selected,
+      showCheckmark: false,
       onSelected: (_) => onTap(),
     );
   }

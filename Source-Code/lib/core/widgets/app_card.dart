@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../constants/app_constants.dart';
+import '../theme/app_colors.dart';
 
-/// Outlined Material 3 surface card with consistent padding and tap feedback.
+/// Softly elevated rounded surface card tuned for the blue-and-white Stocka theme.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
@@ -10,32 +11,53 @@ class AppCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(AppConstants.spaceLg),
     this.onTap,
     this.color,
+    this.elevated = true,
+    this.borderRadius = AppConstants.radiusLg,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
   final Color? color;
+  final bool elevated;
+  final double borderRadius;
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppConstants.radiusLg),
-      side: BorderSide(
-        color: Theme.of(context).dividerTheme.color ??
-            Theme.of(context).colorScheme.outlineVariant,
-      ),
-    );
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final radius = BorderRadius.circular(borderRadius);
+    final borderColor =
+        theme.dividerTheme.color ?? theme.colorScheme.outlineVariant;
 
-    return Material(
-      color: color ?? Theme.of(context).cardTheme.color,
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: padding,
-          child: child,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: elevated
+            ? [
+                BoxShadow(
+                  color: isDark ? AppColors.darkShadow : AppColors.lightShadow,
+                  blurRadius: isDark ? 14 : 18,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : null,
+      ),
+      child: Material(
+        color: color ?? theme.cardTheme.color,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: borderColor, width: 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          splashColor: theme.colorScheme.primary.withValues(alpha: 0.08),
+          highlightColor: theme.colorScheme.primary.withValues(alpha: 0.04),
+          child: Padding(
+            padding: padding,
+            child: child,
+          ),
         ),
       ),
     );

@@ -2,12 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/animated_entrance.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_search_bar.dart';
 import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../inventory/presentation/controllers/inventory_controller.dart';
 
-/// Preferences, theme switcher, local data management, and app metadata.
+/// Preferences, blue-white theme mode switcher, local storage controls, and brand artwork.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
     super.key,
@@ -61,6 +65,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final pad = ResponsiveLayout.horizontalPadding(context);
 
     return Scaffold(
@@ -72,122 +77,203 @@ class SettingsPage extends StatelessWidget {
             pad,
             AppConstants.spaceSm,
             pad,
-            96,
+            104,
           ),
           children: [
-            const SectionHeader(title: 'Appearance'),
-            const SizedBox(height: AppConstants.spaceSm),
-            AppCard(
+            const AnimatedEntrance(
+              child: ScreenHeroBanner(
+                assetPath: AppConstants.settingsBrandAsset,
+                eyebrow: 'STOCKA STUDIO',
+                icon: Icons.palette_rounded,
+                title: 'Workspace Settings',
+                subtitle:
+                    'Customize your blue & white experience and manage offline device data.',
+                height: 148,
+              ),
+            ),
+            const SizedBox(height: AppConstants.spaceXl),
+            AnimatedEntrance(
+              delayMs: 80,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Theme Mode',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: AppConstants.spaceMd),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<ThemeMode>(
-                      segments: const [
-                        ButtonSegment(
-                          value: ThemeMode.system,
-                          label: Text('System'),
-                          icon: Icon(Icons.brightness_auto_rounded, size: 18),
+                  const SectionHeader(title: 'Appearance'),
+                  const SizedBox(height: AppConstants.spaceSm),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Theme Mode',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                        ButtonSegment(
-                          value: ThemeMode.light,
-                          label: Text('Light'),
-                          icon: Icon(Icons.light_mode_rounded, size: 18),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Royal Blue & White light mode or midnight navy dark mode.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                        ButtonSegment(
-                          value: ThemeMode.dark,
-                          label: Text('Dark'),
-                          icon: Icon(Icons.dark_mode_rounded, size: 18),
+                        const SizedBox(height: AppConstants.spaceMd),
+                        SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<ThemeMode>(
+                            segments: const [
+                              ButtonSegment(
+                                value: ThemeMode.system,
+                                label: Text('System'),
+                                icon: Icon(
+                                  Icons.brightness_auto_rounded,
+                                  size: 18,
+                                ),
+                              ),
+                              ButtonSegment(
+                                value: ThemeMode.light,
+                                label: Text('Light'),
+                                icon: Icon(Icons.light_mode_rounded, size: 18),
+                              ),
+                              ButtonSegment(
+                                value: ThemeMode.dark,
+                                label: Text('Dark'),
+                                icon: Icon(Icons.dark_mode_rounded, size: 18),
+                              ),
+                            ],
+                            selected: {controller.themeMode},
+                            onSelectionChanged: (selection) =>
+                                controller.setThemeMode(selection.first),
+                          ),
                         ),
                       ],
-                      selected: {controller.themeMode},
-                      onSelectionChanged: (selection) =>
-                          controller.setThemeMode(selection.first),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: AppConstants.spaceXl),
-            const SectionHeader(title: 'Offline Data'),
-            const SizedBox(height: AppConstants.spaceSm),
-            AppCard(
-              padding: EdgeInsets.zero,
+            AnimatedEntrance(
+              delayMs: 140,
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ListTile(
-                    leading: const Icon(Icons.restore_rounded),
-                    title: const Text('Restore Sample Inventory'),
-                    subtitle: const Text(
-                      'Replace current records with demo SKUs and activity',
-                    ),
-                    onTap: () => _confirmAction(
-                      context: context,
-                      title: 'Restore sample data?',
-                      message:
-                          'Current local items and movements will be replaced with the starter Stocka dataset.',
-                      confirmLabel: 'Restore',
-                      action: controller.resetDemoData,
-                      doneMessage: 'Sample inventory restored',
-                    ),
-                  ),
-                  const Divider(),
-                  ListTile(
-                    leading: Icon(
-                      Icons.delete_sweep_rounded,
-                      color: theme.colorScheme.error,
-                    ),
-                    title: Text(
-                      'Clear All Inventory Data',
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                    subtitle: const Text(
-                      'Delete every SKU and stock movement stored on this device',
-                    ),
-                    onTap: () => _confirmAction(
-                      context: context,
-                      title: 'Clear all data?',
-                      message:
-                          'This removes all products and stock history stored locally on this device.',
-                      confirmLabel: 'Clear All',
-                      destructive: true,
-                      action: controller.clearAllData,
-                      doneMessage: 'All inventory data cleared',
+                  const SectionHeader(title: 'Offline Data'),
+                  const SizedBox(height: AppConstants.spaceSm),
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? theme.colorScheme.primaryContainer
+                                  : AppColors.softBlueWash,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              Icons.restore_rounded,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          title: const Text('Restore Sample Inventory'),
+                          subtitle: const Text(
+                            'Replace current records with demo SKUs and activity',
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => _confirmAction(
+                            context: context,
+                            title: 'Restore sample data?',
+                            message:
+                                'Current local items and movements will be replaced with the starter Stocka dataset.',
+                            confirmLabel: 'Restore',
+                            action: controller.resetDemoData,
+                            doneMessage: 'Sample inventory restored',
+                          ),
+                        ),
+                        const Divider(),
+                        ListTile(
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppColors.outOfStockBgDark
+                                  : AppColors.outOfStockBg,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              Icons.delete_sweep_rounded,
+                              color: theme.colorScheme.error,
+                            ),
+                          ),
+                          title: Text(
+                            'Clear All Inventory Data',
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                          subtitle: const Text(
+                            'Delete every SKU and stock movement stored on this device',
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => _confirmAction(
+                            context: context,
+                            title: 'Clear all data?',
+                            message:
+                                'This removes all products and stock history stored locally on this device.',
+                            confirmLabel: 'Clear All',
+                            destructive: true,
+                            action: controller.clearAllData,
+                            doneMessage: 'All inventory data cleared',
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: AppConstants.spaceXl),
-            const SectionHeader(title: 'About Stocka'),
-            const SizedBox(height: AppConstants.spaceSm),
-            AppCard(
-              padding: EdgeInsets.zero,
+            AnimatedEntrance(
+              delayMs: 200,
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const ListTile(
-                    leading: Icon(Icons.inventory_2_rounded),
-                    title: Text(AppStrings.appName),
-                    subtitle: Text(AppStrings.appTagline),
-                  ),
-                  const Divider(),
-                  ListTile(
-                    leading: const Icon(Icons.architecture_rounded),
-                    title: const Text('Architecture'),
-                    subtitle: const Text(
-                      'Clean Architecture · Domain / Data / Presentation',
-                    ),
-                    trailing: Text(
-                      'v${AppConstants.appVersion}',
-                      style: theme.textTheme.labelMedium,
+                  const SectionHeader(title: 'About Stocka'),
+                  const SizedBox(height: AppConstants.spaceSm),
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        const ListTile(
+                          leading: AppBrandBadge(size: 38),
+                          title: Text(AppStrings.appName),
+                          subtitle: Text(AppStrings.appTagline),
+                        ),
+                        const Divider(),
+                        ListTile(
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? theme.colorScheme.primaryContainer
+                                  : AppColors.softBlueWash,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              Icons.architecture_rounded,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          title: const Text('Architecture'),
+                          subtitle: const Text(
+                            'Clean Architecture · Domain / Data / Presentation',
+                          ),
+                          trailing: Chip(
+                            label: Text('v${AppConstants.appVersion}'),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

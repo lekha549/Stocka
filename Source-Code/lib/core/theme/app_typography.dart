@@ -1,33 +1,47 @@
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Typography scale tailored for crisp inventory numbers and clear hierarchy.
+/// Plus Jakarta Sans typographic hierarchy tuned for modern inventory dashboards.
 class AppTypography {
   const AppTypography._();
 
-  static TextTheme buildTextTheme(TextTheme base) {
-    return base.copyWith(
-      headlineLarge: base.headlineLarge?.copyWith(
-        fontWeight: FontWeight.w700,
+  static TextTheme buildTextTheme(TextTheme base, Color onSurface) {
+    final jakarta = GoogleFonts.plusJakartaSansTextTheme(base);
+    return jakarta.copyWith(
+      headlineLarge: jakarta.headlineLarge?.copyWith(
+        color: onSurface,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.7,
+      ),
+      headlineMedium: jakarta.headlineMedium?.copyWith(
+        color: onSurface,
+        fontWeight: FontWeight.w800,
         letterSpacing: -0.5,
       ),
-      headlineMedium: base.headlineMedium?.copyWith(
+      headlineSmall: jakarta.headlineSmall?.copyWith(
+        color: onSurface,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.4,
+      ),
+      titleLarge: jakarta.titleLarge?.copyWith(
+        color: onSurface,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.3,
       ),
-      titleLarge: base.titleLarge?.copyWith(
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
+      titleMedium: jakarta.titleMedium?.copyWith(
+        color: onSurface,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.15,
       ),
-      titleMedium: base.titleMedium?.copyWith(
-        fontWeight: FontWeight.w600,
+      titleSmall: jakarta.titleSmall?.copyWith(
+        color: onSurface,
+        fontWeight: FontWeight.w700,
       ),
-      titleSmall: base.titleSmall?.copyWith(
-        fontWeight: FontWeight.w600,
-      ),
-      bodyLarge: base.bodyLarge?.copyWith(height: 1.4),
-      bodyMedium: base.bodyMedium?.copyWith(height: 1.35),
-      labelLarge: base.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-      labelMedium: base.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+      bodyLarge: jakarta.bodyLarge?.copyWith(height: 1.45),
+      bodyMedium: jakarta.bodyMedium?.copyWith(height: 1.4),
+      labelLarge: jakarta.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+      labelMedium: jakarta.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+      labelSmall: jakarta.labelSmall?.copyWith(fontWeight: FontWeight.w600),
     );
   }
 }
