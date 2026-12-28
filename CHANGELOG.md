@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [81bba1b] - 2026-12-28 19:49:08 IST
+
+- **Progression**: `4059502` --> `d41d725` --> `81bba1b`
+- **Old Commit Hash**: `4059502` (changelog commit: `d41d725`)
+- **New Commit Hash**: `81bba1b`
+- **Timestamp (IST)**: `2026-12-28 19:49:08 IST`
+- **Commit Message**: `feat(notifications): add Stocka update notifications and expiry reminders`
+
+### Progression Summary
+Added StockaNotification domain entity (Stocka Update and Expiry Reminder categories, nine notification types, JSON persistence, read state and dedupe keys) and persistent Notification Center state on InventoryController with a 200-item history cap and deduplication.
+Implemented Stocka update notifications for product add/update/delete (with change summaries), Stock In/Stock Out balances and reasons, and low-stock crossings (toggleable via Stocka Updates switch), plus passive expiry reminders for items entering the reminder lead window (3/7/14/30 days, default 14), expiring today or expired, with persistent seen-stage keys so reminders never respawn after dismiss or clear.
+Built NotificationsPage (hero summary, Stocka Updates and Expiry Reminders switches, lead-time chips, Check reminders now, All/Updates/Reminders segmented filter, Unread only chip, Mark all read, Clear read/Clear all, unread badges and tap-to-Review Expiry or View Item navigation) and wired Open notifications bell buttons on Dashboard, Alerts, Inventory and Stock Management AppBars plus links on Alerts banner, Profile Workspace and Settings.
+Verified flutter analyze (0 issues) and flutter test (44/44 passed), adding 4 domain tests and 3 widget tests and making the Stock Summary badge row overflow-safe on narrow screens.
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__19-00-54.log (731 bytes) is the newest log file, updated through 19:46:53 IST.
+Prompt 17 is recorded on its line 2 as "[CAPSLOCK]PROMPT_17-N[CAPSLOCK]otification[RSHIFT];create_notifications_for_stocka_updates_and_expiry_reminders.0.then_commit" (literal ".0" typo before then commit).
+The submitted Prompt 17 ("PROMPT 17-Notification:create notifications for stocka updates and expiry reminders.0.then commit") matches the committed Stocka update notification and expiry reminder Notification Center; later lines in the same log record subsequent prompt typing/drafts.
+All Dart code and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [4059502] - 2026-12-28 19:25:12 IST
 
 - **Progression**: `efbe117` --> `7e1f49e` --> `4059502`
