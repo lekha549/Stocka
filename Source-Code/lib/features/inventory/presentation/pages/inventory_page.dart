@@ -11,6 +11,7 @@ import '../../../../core/widgets/theme_mode_button.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
 import '../widgets/category_image_card.dart';
+import '../widgets/inventory_filter_sheet.dart';
 import '../widgets/inventory_product_card.dart';
 import '../widgets/product_list_tile.dart';
 import '../widgets/stock_adjustment_sheet.dart';
@@ -56,15 +57,28 @@ class _InventoryPageState extends State<InventoryPage> {
     );
   }
 
+  void _resetFilters() {
+    _searchController.clear();
+    widget.controller.clearInventoryFilters();
+  }
+
+  void _openFilterSheet() {
+    InventoryFilterSheet.show(context, widget.controller);
+  }
+
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) => _buildContent(context),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     final controller = widget.controller;
     final items = controller.filteredProducts;
     final pad = ResponsiveLayout.horizontalPadding(context);
-    final hasActiveFilters = controller.searchQuery.isNotEmpty ||
-        controller.selectedCategory != 'All' ||
-        controller.statusFilter != null ||
-        controller.expiredOnly;
+    final hasActiveFilters = controller.hasActiveFilters;
 
     return Scaffold(
       appBar: AppBar(
@@ -72,10 +86,7 @@ class _InventoryPageState extends State<InventoryPage> {
         actions: [
           if (hasActiveFilters)
             TextButton(
-              onPressed: () {
-                _searchController.clear();
-                controller.clearInventoryFilters();
-              },
+              onPressed: _resetFilters,
               child: const Text('Reset'),
             ),
           ThemeModeButton(
@@ -117,6 +128,9 @@ class _InventoryPageState extends State<InventoryPage> {
                         const SizedBox(height: AppConstants.spaceMd),
                         AppSearchBar(
                           controller: _searchController,
+                          hintText: 'Search items, SKU, category...',
+                          activeFilterCount: controller.activeFilterCount,
+                          onFilterTap: _openFilterSheet,
                           onChanged: controller.setSearchQuery,
                         ),
                         const SizedBox(height: AppConstants.spaceMd),
@@ -213,6 +227,63 @@ class _InventoryPageState extends State<InventoryPage> {
                             ),
                           ],
                         ),
+                        if (hasActiveFilters) ...[
+                          const SizedBox(height: AppConstants.spaceSm),
+                          Wrap(
+                            spacing: AppConstants.spaceSm,
+                            runSpacing: AppConstants.spaceXs,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (controller.searchQuery.trim().isNotEmpty)
+                                InputChip(
+                                  avatar: const Icon(
+                                    Icons.search_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    controller.searchQuery.trim(),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  onDeleted: () {
+                                    _searchController.clear();
+                                    controller.setSearchQuery('');
+                                  },
+                                ),
+                              if (controller.selectedCategory != 'All')
+                                InputChip(
+                                  avatar: Icon(
+                                    CategoryCatalog.iconFor(
+                                      controller.selectedCategory,
+                                    ),
+                                    size: 16,
+                                  ),
+                                  label: Text(controller.selectedCategory),
+                                  onDeleted: () =>
+                                      controller.setSelectedCategory('All'),
+                                ),
+                              if (controller.expiredOnly)
+                                InputChip(
+                                  label: const Text('Expired'),
+                                  onDeleted: () =>
+                                      controller.setExpiredOnly(false),
+                                )
+                              else if (controller.statusFilter != null)
+                                InputChip(
+                                  label: Text(controller.statusFilter!.label),
+                                  onDeleted: () =>
+                                      controller.setStatusFilter(null),
+                                ),
+                              ActionChip(
+                                avatar: const Icon(
+                                  Icons.filter_alt_off_outlined,
+                                  size: 16,
+                                ),
+                                label: const Text('Clear all'),
+                                onPressed: _resetFilters,
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -220,16 +291,23 @@ class _InventoryPageState extends State<InventoryPage> {
                 if (items.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
-                    child: EmptyStateView(
-                      icon: Icons.inventory_2_outlined,
-                      title: hasActiveFilters
-                          ? 'No matching products'
-                          : 'Your inventory is empty',
-                      message: hasActiveFilters
-                          ? 'Try adjusting your search query or clearing the active filters.'
-                          : 'Tap Add Product to start tracking SKUs, stock levels, and value.',
-                      actionLabel: hasActiveFilters ? null : 'Add Product',
-                      onAction: hasActiveFilters ? null : _openAddProduct,
+                    child: SingleChildScrollView(
+                      child: EmptyStateView(
+                        icon: Icons.inventory_2_outlined,
+                        title: hasActiveFilters
+                            ? 'No matching products'
+                            : 'Your inventory is empty',
+                        message: hasActiveFilters
+                            ? 'Try adjusting your search query or clearing the active filters.'
+                            : 'Tap Add Product to start tracking SKUs, stock levels, and value.',
+                        actionLabel:
+                            hasActiveFilters ? 'Clear filters' : 'Add Product',
+                        onAction:
+                            hasActiveFilters ? _resetFilters : _openAddProduct,
+                        actionIcon: hasActiveFilters
+                            ? Icons.filter_alt_off_outlined
+                            : Icons.add_rounded,
+                      ),
                     ),
                   )
                 else if (_gridView)

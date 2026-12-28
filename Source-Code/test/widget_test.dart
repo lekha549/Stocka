@@ -11,6 +11,7 @@ import 'package:stocka/core/widgets/stocka_logo_mark.dart';
 import 'package:stocka/features/inventory/domain/entities/product.dart';
 import 'package:stocka/features/inventory/presentation/pages/add_edit_product_page.dart';
 import 'package:stocka/features/inventory/presentation/pages/inventory_page.dart';
+import 'package:stocka/features/inventory/presentation/widgets/inventory_filter_sheet.dart';
 import 'package:stocka/features/inventory/presentation/widgets/inventory_product_card.dart';
 import 'package:stocka/features/inventory/presentation/widgets/product_image.dart';
 
@@ -486,5 +487,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Expired'), findsWidgets);
     expect(find.text('Thermal Shipping Labels'), findsOneWidget);
+  });
+
+  testWidgets('Item search and category filter sheet filter items and reset',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = await ServiceLocator.createInventoryController();
+    await controller.loadAll();
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: InventoryPage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    final searchField = find.byType(TextField).first;
+    await tester.enterText(searchField, 'water pack');
+    await tester.pumpAndSettle();
+
+    expect(controller.searchQuery, 'water pack');
+    expect(controller.hasActiveFilters, isTrue);
+    expect(find.text('Bottled Drinking Water (24 Pack)'), findsOneWidget);
+    expect(find.text('Canned Food Variety Pack'), findsNothing);
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(controller.searchQuery, isEmpty);
+    expect(find.text('Canned Food Variety Pack'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(InventoryFilterSheet), findsOneWidget);
+    expect(find.text('Search & Filters'), findsOneWidget);
+    expect(find.text('Category'), findsOneWidget);
+    expect(find.text('Stock Status'), findsOneWidget);
+
+    final medicineChip = find.descendant(
+      of: find.byType(InventoryFilterSheet),
+      matching: find.text('Medicine'),
+    );
+    await tester.tap(medicineChip);
+    await tester.pumpAndSettle();
+
+    final applyButton = find.widgetWithText(
+      FilledButton,
+      'Apply Filters',
+    );
+    await tester.ensureVisible(applyButton);
+    await tester.tap(applyButton);
+    await tester.pumpAndSettle();
+
+    expect(controller.selectedCategory, 'Medicine');
+    expect(controller.activeFilterCount, 1);
+    expect(find.text('Paracetamol 500mg Tablets'), findsOneWidget);
+    expect(find.text('Canned Food Variety Pack'), findsNothing);
+
+    await tester.enterText(searchField, 'water');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching products'), findsOneWidget);
+    final clearFiltersButton = find.widgetWithText(
+      FilledButton,
+      'Clear filters',
+    );
+    await tester.ensureVisible(clearFiltersButton);
+    await tester.pumpAndSettle();
+    expect(clearFiltersButton, findsOneWidget);
+
+    await tester.tap(clearFiltersButton);
+    await tester.pumpAndSettle();
+
+    expect(controller.selectedCategory, 'All');
+    expect(controller.searchQuery, isEmpty);
+    expect(controller.hasActiveFilters, isFalse);
+    expect(controller.activeFilterCount, 0);
+    expect(find.text('Canned Food Variety Pack'), findsOneWidget);
+
+    controller.setSearchQuery('scanner');
+    expect(controller.filteredProducts.length, 1);
+    expect(controller.filteredProducts.first.name, 'Wireless Barcode Scanner');
+    controller.setSelectedCategory('Water');
+    expect(controller.filteredProducts, isEmpty);
   });
 }

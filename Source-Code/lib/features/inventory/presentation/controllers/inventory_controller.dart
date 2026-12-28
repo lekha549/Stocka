@@ -77,19 +77,40 @@ class InventoryController extends ChangeNotifier {
       return a.quantity.compareTo(b.quantity);
     });
 
+  bool get hasActiveFilters =>
+      _searchQuery.trim().isNotEmpty ||
+      _selectedCategory != 'All' ||
+      _statusFilter != null ||
+      _expiredOnly;
+
+  int get activeFilterCount =>
+      (_selectedCategory != 'All' ? 1 : 0) +
+      (_statusFilter != null || _expiredOnly ? 1 : 0);
+
   List<Product> get filteredProducts {
-    final q = _searchQuery.trim().toLowerCase();
+    final tokens = _searchQuery
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((token) => token.isNotEmpty)
+        .toList();
     return _products.where((product) {
+      final normalizedCategory = CategoryCatalog.normalize(product.category);
       final matchesCategory = _selectedCategory == 'All' ||
-          CategoryCatalog.normalize(product.category) == _selectedCategory;
+          normalizedCategory == _selectedCategory;
       final matchesStatus = _expiredOnly
           ? product.isExpired
           : _statusFilter == null || product.status == _statusFilter;
-      final matchesQuery = q.isEmpty ||
-          product.name.toLowerCase().contains(q) ||
-          product.sku.toLowerCase().contains(q) ||
-          product.supplier.toLowerCase().contains(q) ||
-          product.location.toLowerCase().contains(q);
+      final haystack = [
+        product.name,
+        product.sku,
+        product.category,
+        normalizedCategory,
+        product.supplier,
+        product.location,
+      ].join(' ').toLowerCase();
+      final matchesQuery =
+          tokens.isEmpty || tokens.every(haystack.contains);
       return matchesCategory && matchesStatus && matchesQuery;
     }).toList();
   }
