@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [07e98a9] - 2026-12-28 18:19:09 IST
+
+- **Progression**: `edee5ac` --> `13d7fed` --> `07e98a9`
+- **Old Commit Hash**: `edee5ac` (changelog commit: `13d7fed`)
+- **New Commit Hash**: `07e98a9`
+- **Timestamp (IST)**: `2026-12-28 18:19:09 IST`
+- **Commit Message**: `feat(inventory): allow editing item details and saving changes`
+
+### Progression Summary
+Expanded inventory editing entry points with an Edit item quick action on ProductListTile in the Inventory list and an Edit Item Details button on ProductDetailPage alongside its AppBar edit icon.
+Added a sticky bottom save bar to AddEditProductPage with Cancel and Save Changes/Create Product actions, returning the saved Product via Navigator.pop and persisting edits with quantity-change movement logging.
+Added duplicate-SKU protection in InventoryRepositoryImpl.saveProduct so editing cannot assign another item's SKU.
+Verified flutter analyze (0 issues) and flutter test (20/20 passed), including repository edit/duplicate-SKU tests and a widget test covering list/detail edit, save and cancel flows.
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__18-03-35.log (533 bytes) is the newest log file, updated through 18:12:40 IST.
+It records Prompt 12 typed in the VS Code opencode window as "PROMPT 12-Update: allow user to edit inventory [items with] details and save changes. then commit" (with backspace edits replacing "items with" by "details"), followed by a draft of Prompt 13 (delete option with confirmation popup, not yet submitted).
+The submitted Prompt 12 matches the committed edit actions, prefilled details form, Save Changes bar and duplicate-SKU guard.
+All Dart code and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [edee5ac] - 2026-12-28 18:09:11 IST
 
 - **Progression**: `85dc006` --> `4b4d19a` --> `edee5ac`
