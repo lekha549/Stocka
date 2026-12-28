@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [d4f7133] - 2026-12-28 18:41:49 IST
+
+- **Progression**: `091278b` --> `3da8a80` --> `d4f7133`
+- **Old Commit Hash**: `091278b` (changelog commit: `3da8a80`)
+- **New Commit Hash**: `d4f7133`
+- **Timestamp (IST)**: `2026-12-28 18:41:49 IST`
+- **Commit Message**: `feat(inventory): add stock in, stock out and transaction history`
+
+### Progression Summary
+Added StockManagementPage with a two-tab workspace: Stock In / Out (stock-in/stock-out/net summary stats, item picker actions, per-item quick adjust buttons and item search) and Transactions (counted tab, search, All/Stock In/Stock Out segmented filter, live counts, Reset/Clear filters and tap-through to ProductDetailPage).
+Enhanced StockAdjustmentSheet with product image header, signed quick-amount presets, a live new-balance preview that warns on insufficient stock, reason suggestion chips and a showAndNotify helper that confirms via SnackBar; added StockItemPickerSheet (out-of-stock items disabled for Stock Out) with showQuickStockAdjustment.
+Wired Stock Management into the Dashboard Stock Management card, Inventory AppBar button, ProductDetailPage SKU Activity View all (pre-filtered by SKU), HomeShell history navigation and Profile Transaction History link, replacing and removing the old MovementsPage; StockMovementTiles on Dashboard and Detail remain linked to item detail.
+Verified flutter analyze (0 issues) and flutter test (26/26 passed), adding domain coverage for stock adjustments, movement stats, persistence and transaction filtering/search/reset plus widget tests for Stock In/Out flows, history filtering and Dashboard/Inventory entry points.
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__18-03-35.log (967 bytes) is the newest log file, updated through 18:29:02 IST.
+It records Prompt 14 typed in the VS Code opencode window as "PROMPT 14-Stock management: add stock in, stock out and transaction history. then commit" (with inline backspace corrections), followed by an unsubmitted draft of Prompt 15 (low stock alerts).
+The submitted Prompt 14 matches the committed Stock In / Stock Out adjustments and transaction history features.
+All Dart code and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [091278b] - 2026-12-28 18:27:19 IST
 
 - **Progression**: `07e98a9` --> `611b3cd` --> `091278b`
