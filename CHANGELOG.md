@@ -4,6 +4,26 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [bf36bf9] - 2026-12-28 15:04:13 IST
+
+- **Progression**: `14af706` --> `a798910` --> `bf36bf9`
+- **Old Commit Hash**: `14af706` (changelog commit: `a798910`)
+- **New Commit Hash**: `bf36bf9`
+- **Timestamp (IST)**: `2026-12-28 15:04:13 IST`
+- **Commit Message**: `feat(auth): add sign-up screen with email, phone, password, confirm password and register button`
+
+### Progression Summary
+Redesigned SignUpPage with Royal Blue & White styling, splash background, staggered entrance animations, and full name, email, phone number, password and confirm password fields with show/hide toggles and a Register button.
+Added Validators.phone (10-15 digits), persisted name and phone in AuthLocalRepository via new AppConstants keys, and extended AuthUser, AuthController.signUp and the Settings signed-in subtitle.
+Removed the post-registration SnackBar that caused a duplicate Hero tag on route transition; verified flutter analyze (0 issues) and flutter test (10/10 passed).
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__15-00-00.log (212 bytes) is the newest log file and captures Prompt 5 requesting a simple sign-up screen with email, phone number, password, confirm password and a register button, then commit and push into the Stocka GitHub URL.
+The typed request aligns with the committed SignUpPage fields, phone validator, registration session persistence and new widget test.
+All Dart code and tests were written by the AI assistant; manual typing consisted of the prompt text and pasted repository URL.
+
+---
+
 ## [14af706] - 2026-12-28 14:50:59 IST
 
 - **Progression**: `9fae949` --> `c7f2459` --> `14af706`
