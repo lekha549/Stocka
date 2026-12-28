@@ -7,6 +7,7 @@ import '../../../profile/presentation/pages/profile_page.dart';
 import '../../../safety/presentation/pages/safety_guide_page.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
+import '../widgets/expiry_alert_banner.dart';
 import '../widgets/stock_alert_banner.dart';
 import 'add_edit_product_page.dart';
 import 'alerts_page.dart';
@@ -45,14 +46,25 @@ class _HomeShellPageState extends State<HomeShellPage> {
 
   void _onInventoryControllerChanged() {
     final alert = widget.controller.consumePendingAlertNotice();
-    if (alert == null) return;
+    final expiryAlert =
+        widget.controller.consumePendingExpiryAlertNotice();
+    if (alert == null && expiryAlert == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      showLowStockAlertSnackBar(
-        messenger: ScaffoldMessenger.of(context),
-        alert: alert,
-        onViewAlerts: () => setState(() => _selectedIndex = 2),
-      );
+      final messenger = ScaffoldMessenger.of(context);
+      if (alert != null) {
+        showLowStockAlertSnackBar(
+          messenger: messenger,
+          alert: alert,
+          onViewAlerts: () => setState(() => _selectedIndex = 2),
+        );
+      } else if (expiryAlert != null) {
+        showExpiryAlertSnackBar(
+          messenger: messenger,
+          alert: expiryAlert,
+          onViewAlerts: () => setState(() => _selectedIndex = 2),
+        );
+      }
     });
   }
 
@@ -75,10 +87,16 @@ class _HomeShellPageState extends State<HomeShellPage> {
     );
   }
 
-  void _goToInventory({StockStatus? statusFilter, bool expiredOnly = false}) {
+  void _goToInventory({
+    StockStatus? statusFilter,
+    bool expiredOnly = false,
+    bool expiringSoonOnly = false,
+  }) {
     widget.controller.setSelectedCategory('All');
     if (expiredOnly) {
       widget.controller.setExpiredOnly(true);
+    } else if (expiringSoonOnly) {
+      widget.controller.setExpiringSoonOnly(true);
     } else {
       widget.controller.setStatusFilter(statusFilter);
     }
@@ -156,7 +174,8 @@ class _HomeShellPageState extends State<HomeShellPage> {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
-        final alertCount = widget.controller.summary.alertCount;
+        final alertCount = widget.controller.summary.alertCount +
+            widget.controller.summary.expiringSoonCount;
         final alertIcon = Badge(
           isLabelVisible: alertCount > 0,
           label: Text('$alertCount'),

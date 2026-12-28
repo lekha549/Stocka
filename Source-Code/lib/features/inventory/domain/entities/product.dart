@@ -1,3 +1,5 @@
+import '../../../../core/constants/app_constants.dart';
+
 /// Stock health classification derived from current quantity vs reorder point.
 enum StockStatus {
   inStock,
@@ -55,6 +57,36 @@ class Product {
         .isBefore(DateTime(today.year, today.month, today.day));
   }
 
+  int? get daysUntilExpiry {
+    if (expiryDate == null) return null;
+    final expiry = expiryDate!;
+    final today = DateTime.now();
+    return DateTime(expiry.year, expiry.month, expiry.day)
+        .difference(DateTime(today.year, today.month, today.day))
+        .inDays;
+  }
+
+  bool isExpiringWithinDays(int days) {
+    final remaining = daysUntilExpiry;
+    return remaining != null && remaining >= 0 && remaining <= days;
+  }
+
+  bool get isExpiringSoon =>
+      isExpiringWithinDays(AppConstants.expiryWarningDays);
+
+  String get expiryStatusLabel {
+    final remaining = daysUntilExpiry;
+    if (expiryDate == null || remaining == null) return 'No expiry date';
+    if (isExpired) {
+      return remaining == -1
+          ? 'Expired 1 day ago'
+          : 'Expired ${-remaining} days ago';
+    }
+    if (remaining == 0) return 'Expires today';
+    if (remaining == 1) return 'Expires in 1 day';
+    return 'Expires in $remaining days';
+  }
+
   bool get isAvailable => quantity > 0 && !isExpired;
 
   StockStatus get status {
@@ -110,6 +142,7 @@ class InventorySummary {
     required this.lowStockCount,
     required this.outOfStockCount,
     required this.expiredCount,
+    this.expiringSoonCount = 0,
     required this.categoryCounts,
   });
 
@@ -120,6 +153,7 @@ class InventorySummary {
   final int lowStockCount;
   final int outOfStockCount;
   final int expiredCount;
+  final int expiringSoonCount;
   final Map<String, int> categoryCounts;
 
   int get alertCount => lowStockCount + outOfStockCount + expiredCount;

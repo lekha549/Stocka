@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/category_catalog.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/animated_entrance.dart';
@@ -14,6 +15,7 @@ import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
 import '../widgets/category_image_card.dart';
+import '../widgets/expiry_alert_banner.dart';
 import '../widgets/stock_alert_banner.dart';
 
 /// Polished rounded form page for creating or editing an inventory SKU.
@@ -134,11 +136,20 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
 
     final messenger = ScaffoldMessenger.of(context);
     final pendingAlert = widget.controller.consumePendingAlertNotice();
+    final pendingExpiryAlert =
+        widget.controller.consumePendingExpiryAlertNotice();
     Navigator.of(context).pop(saved);
     if (pendingAlert != null) {
       showLowStockAlertSnackBar(
         messenger: messenger,
         alert: pendingAlert,
+      );
+      return;
+    }
+    if (pendingExpiryAlert != null) {
+      showExpiryAlertSnackBar(
+        messenger: messenger,
+        alert: pendingExpiryAlert,
       );
       return;
     }
@@ -149,6 +160,15 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
         ),
       ),
     );
+  }
+
+  int? get _expiryDaysRemaining {
+    final expiry = _expiryDate;
+    if (expiry == null) return null;
+    final now = DateTime.now();
+    return DateTime(expiry.year, expiry.month, expiry.day)
+        .difference(DateTime(now.year, now.month, now.day))
+        .inDays;
   }
 
   Future<void> _pickExpiryDate() async {
@@ -470,6 +490,44 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                                 ),
                         ),
                       ),
+                      if (_expiryDaysRemaining != null &&
+                          _expiryDaysRemaining! <=
+                              widget.controller.expiryWarningDays) ...[
+                        const SizedBox(height: AppConstants.spaceSm),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              _expiryDaysRemaining! < 0
+                                  ? Icons.event_busy_rounded
+                                  : Icons.hourglass_top_rounded,
+                              size: 18,
+                              color: _expiryDaysRemaining! < 0
+                                  ? AppColors.expired
+                                  : AppColors.lowStock,
+                            ),
+                            const SizedBox(width: AppConstants.spaceSm),
+                            Expanded(
+                              child: Text(
+                                _expiryDaysRemaining! < 0
+                                    ? 'Expiry alert: This item is past its expiry date'
+                                    : _expiryDaysRemaining == 0
+                                        ? 'Expiry alert: Expires today (within ${widget.controller.expiryWarningDays}-day alert window)'
+                                        : 'Expiry alert: Expires in $_expiryDaysRemaining day${_expiryDaysRemaining == 1 ? '' : 's'} (within ${widget.controller.expiryWarningDays}-day alert window)',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: _expiryDaysRemaining! < 0
+                                          ? AppColors.expired
+                                          : AppColors.lowStock,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: AppConstants.spaceMd),
                       TextFormField(
                         controller: _notesController,

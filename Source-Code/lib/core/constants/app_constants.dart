@@ -12,6 +12,10 @@ class AppConstants {
   static const String stockAlertsStorageKey = 'stocka_stock_alerts_v1';
   static const String lowStockAlertsEnabledKey =
       'stocka_low_stock_alerts_enabled_v1';
+  static const String expiryAlertsStorageKey = 'stocka_expiry_alerts_v1';
+  static const String expiryAlertsEnabledKey =
+      'stocka_expiry_alerts_enabled_v1';
+  static const String expiryWarningDaysKey = 'stocka_expiry_warning_days_v1';
   static const String themeModeStorageKey = 'stocka_theme_mode_v1';
   static const String seededStorageKey = 'stocka_seeded_v1';
   static const String rememberedEmailKey = 'stocka_remembered_email_v1';
@@ -57,6 +61,10 @@ class AppConstants {
     'Equipment',
     'Others',
   ];
+
+  // Default lead-time window (in days) for soon-to-expire warnings
+  static const int expiryWarningDays = 30;
+  static const List<int> expiryWarningDayOptions = [7, 14, 30];
 
   // Common unit labels
   static const List<String> units = [

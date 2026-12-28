@@ -26,6 +26,95 @@ import 'add_edit_product_page.dart';
 import 'product_detail_page.dart';
 
 /// Executive overview screen featuring hero banner artwork, animated KPIs, and alerts.
+class _ExpiryAlertBanner extends StatelessWidget {
+  const _ExpiryAlertBanner({
+    required this.expiredCount,
+    required this.expiringSoonCount,
+    required this.windowDays,
+    required this.onViewAll,
+    required this.onShowExpired,
+    required this.onShowExpiringSoon,
+  });
+
+  final int expiredCount;
+  final int expiringSoonCount;
+  final int windowDays;
+  final VoidCallback? onViewAll;
+  final VoidCallback onShowExpired;
+  final VoidCallback onShowExpiringSoon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AppCard(
+      onTap: onViewAll,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.expiredBg,
+                  borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                ),
+                child: const Icon(
+                  Icons.event_busy_rounded,
+                  color: AppColors.expired,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: AppConstants.spaceMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Expiry Alerts',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$expiredCount expired · $expiringSoonCount expiring within $windowDays days',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+          const SizedBox(height: AppConstants.spaceMd),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onShowExpired,
+                  icon: const Icon(Icons.event_busy_rounded, size: 16),
+                  label: Text('Expired ($expiredCount)'),
+                ),
+              ),
+              const SizedBox(width: AppConstants.spaceSm),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onShowExpiringSoon,
+                  icon: const Icon(Icons.hourglass_top_rounded, size: 16),
+                  label: Text('Expiring Soon ($expiringSoonCount)'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class DashboardPage extends StatelessWidget {
   const DashboardPage({
     super.key,
@@ -37,8 +126,11 @@ class DashboardPage extends StatelessWidget {
   });
 
   final InventoryController controller;
-  final void Function({StockStatus? statusFilter, bool expiredOnly})
-      onNavigateToInventory;
+  final void Function({
+    StockStatus? statusFilter,
+    bool expiredOnly,
+    bool expiringSoonOnly,
+  }) onNavigateToInventory;
   final VoidCallback onNavigateToMovements;
   final ValueChanged<String>? onNavigateToCategory;
   final VoidCallback? onNavigateToAlerts;
@@ -74,7 +166,7 @@ class DashboardPage extends StatelessWidget {
             ListenableBuilder(
               listenable: controller,
               builder: (context, _) {
-                final unread = controller.unreadStockAlertCount;
+                final unread = controller.totalUnreadAlertCount;
                 return IconButton(
                   tooltip: 'Open alerts',
                   onPressed: onNavigateToAlerts,
@@ -159,7 +251,8 @@ class DashboardPage extends StatelessWidget {
                           value: '${summary.expiredCount}',
                           icon: Icons.event_busy_rounded,
                           accentColor: AppColors.expired,
-                          subtitle: 'Past expiry date',
+                          subtitle:
+                              '${summary.expiringSoonCount} expiring soon',
                           onTap: () => onNavigateToInventory(
                             expiredOnly: true,
                           ),
@@ -167,7 +260,25 @@ class DashboardPage extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppConstants.spaceLg),
+                  if (controller.expiredProducts.isNotEmpty ||
+                      controller.expiringSoonProducts.isNotEmpty) ...[
+                    const SizedBox(height: AppConstants.spaceLg),
+                    AnimatedEntrance(
+                      delayMs: 90,
+                      child: _ExpiryAlertBanner(
+                        expiredCount: controller.expiredProducts.length,
+                        expiringSoonCount:
+                            controller.expiringSoonProducts.length,
+                        windowDays: controller.expiryWarningDays,
+                        onViewAll: onNavigateToAlerts,
+                        onShowExpired: () =>
+                            onNavigateToInventory(expiredOnly: true),
+                        onShowExpiringSoon: () => onNavigateToInventory(
+                          expiringSoonOnly: true,
+                        ),
+                      ),
+                    ),
+                  ],
                   AnimatedEntrance(
                     delayMs: 100,
                     child: AppCard(

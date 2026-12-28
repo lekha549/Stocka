@@ -93,7 +93,7 @@ class SharedPrefsInventoryLocalDataSource implements InventoryLocalDataSource {
           supplier: 'AquaPure Water Co.',
           location: 'Aisle A · Bay 1',
           notes: '500ml bottles, 24 per shrink wrap.',
-          expiryDate: now.add(const Duration(days: 240)),
+          expiryDate: now.add(const Duration(days: 12)),
           updatedAt: now.subtract(const Duration(hours: 2)),
         ),
         ProductModel(
@@ -108,7 +108,7 @@ class SharedPrefsInventoryLocalDataSource implements InventoryLocalDataSource {
           supplier: 'Harvest Foods',
           location: 'Aisle B · Shelf 2',
           notes: 'Assorted canned vegetables and beans.',
-          expiryDate: now.add(const Duration(days: 365)),
+          expiryDate: now.add(const Duration(days: 24)),
           updatedAt: now.subtract(const Duration(hours: 5)),
         ),
         ProductModel(

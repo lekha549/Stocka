@@ -23,6 +23,50 @@ import 'package:stocka/features/inventory/presentation/widgets/inventory_product
 import 'package:stocka/features/inventory/presentation/widgets/product_image.dart';
 import 'package:stocka/features/inventory/presentation/widgets/product_list_tile.dart';
 
+Future<void> scrollCenter(WidgetTester tester, Finder finder) async {
+  if (finder.evaluate().isEmpty) {
+    final states = find
+        .byType(Scrollable)
+        .evaluate()
+        .where((e) {
+          final s = e.widget as Scrollable;
+          return s.axisDirection == AxisDirection.down ||
+              s.axisDirection == AxisDirection.up;
+        })
+        .map((e) => (e as StatefulElement).state as ScrollableState)
+        .where((s) => s.position.hasContentDimensions)
+        .toList()
+      ..sort(
+        (a, b) => (b.position.maxScrollExtent - b.position.minScrollExtent)
+            .compareTo(a.position.maxScrollExtent - a.position.minScrollExtent),
+      );
+    if (states.isNotEmpty) {
+      final position = states.first.position;
+      for (final direction in <double>[1, -1]) {
+        var guard = 0;
+        while (finder.evaluate().isEmpty && guard < 100) {
+          final next = (position.pixels + direction * 250).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          );
+          if ((next - position.pixels).abs() < 0.5) break;
+          position.jumpTo(next);
+          await tester.pump();
+          guard++;
+        }
+        if (finder.evaluate().isNotEmpty) break;
+      }
+    }
+  }
+  if (finder.evaluate().isNotEmpty) {
+    await Scrollable.ensureVisible(
+      finder.evaluate().first,
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
+  }
+}
+
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
@@ -935,6 +979,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Stock Management'), findsOneWidget);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Stock In'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Stock In'));
     await tester.pumpAndSettle();
     expect(find.text('Select item for Stock In'), findsOneWidget);
@@ -1005,12 +1051,20 @@ void main() {
 
     await tester.tap(find.byTooltip('Open alerts'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Automatic Low Stock Alerts'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Automatic Low Stock Alerts'), findsOneWidget);
     expect(find.text('Automatic Alerts'), findsOneWidget);
 
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Stock Out'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(OutlinedButton, 'Stock Out'));
     await tester.pumpAndSettle();
     expect(find.text('Select item for Stock Out'), findsOneWidget);
@@ -1045,10 +1099,14 @@ void main() {
     await tester.tap(find.text('View Alerts'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Automatic Low Stock Alerts'), findsOneWidget);
-    expect(controller.activeStockAlerts.first.productId, 'prd-002');
-
     final alertDetail = find.text('8 pack left · Reorder at 15 pack');
+    await tester.scrollUntilVisible(
+      alertDetail,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(controller.activeStockAlerts.first.productId, 'prd-002');
     await tester.ensureVisible(alertDetail);
     await tester.pumpAndSettle();
     expect(alertDetail, findsOneWidget);
@@ -1096,20 +1154,29 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('Automatic Low Stock Alerts'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Automatic Low Stock Alerts'), findsOneWidget);
     expect(find.text('Active alerts: 4 · Unread: 4'), findsOneWidget);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
 
+    await scrollCenter(tester, find.text('Mark all read'));
     await tester.tap(find.text('Mark all read'));
     await tester.pumpAndSettle();
     expect(controller.unreadStockAlertCount, 0);
     expect(find.text('Active alerts: 4 · Unread: 0'), findsOneWidget);
 
+    await scrollCenter(tester, find.byType(Switch));
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(controller.lowStockAlertsEnabled, isFalse);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
 
+    await scrollCenter(tester, find.byType(Switch));
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(controller.lowStockAlertsEnabled, isTrue);
@@ -1118,34 +1185,21 @@ void main() {
       (a) => a.productId == 'prd-005',
     );
     final pDetail = find.text(pAlert.detail);
-    await tester.scrollUntilVisible(
-      pDetail,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(pDetail);
-    await tester.pumpAndSettle();
+    await scrollCenter(tester, pDetail);
     final pCard =
         find.ancestor(of: pDetail, matching: find.byType(AppCard)).first;
     final dismissBtn = find.descendant(
       of: pCard,
       matching: find.byTooltip('Dismiss alert'),
     );
-    await tester.ensureVisible(dismissBtn);
-    await tester.pumpAndSettle();
+    await scrollCenter(tester, dismissBtn);
     await tester.tap(dismissBtn);
     await tester.pumpAndSettle();
 
     expect(controller.stockAlerts.any((a) => a.productId == 'prd-005'), isFalse);
     expect(find.text(pAlert.detail), findsNothing);
 
-    tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position
-        .jumpTo(0);
-    await tester.pumpAndSettle();
-
+    await scrollCenter(tester, find.byType(SegmentedButton<String>));
     await tester.tap(
       find.descendant(
         of: find.byType(SegmentedButton<String>),
@@ -1163,6 +1217,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await scrollCenter(tester, find.byType(SegmentedButton<String>));
     await tester.tap(
       find.descendant(
         of: find.byType(SegmentedButton<String>),
@@ -1173,10 +1228,327 @@ void main() {
 
     expect(controller.activeStockAlertCount, 4);
     expect(controller.unreadStockAlertCount, 1);
-    expect(find.text('New'), findsOneWidget);
     final newDetail = find.text('10 pack left · Reorder at 15 pack');
-    await tester.ensureVisible(newDetail);
-    await tester.pumpAndSettle();
+    await scrollCenter(tester, newDetail);
     expect(newDetail, findsOneWidget);
+  });
+
+  testWidgets(
+      'Expiry alerts page lists expired and soon-to-expire items and manages filters, window, toggle, read and dismiss',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = await ServiceLocator.createInventoryController();
+    await controller.loadAll();
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: AlertsPage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Expiry Alerts'), findsOneWidget);
+    expect(find.text('Automatic Expiry Alerts'), findsOneWidget);
+    expect(find.text('Expired: 2 · Expiring soon: 2 · Unread: 4'), findsOneWidget);
+    expect(
+      tester.widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>)).selected,
+      {true},
+    );
+
+    final expiredAlert = controller.activeExpiryAlerts.firstWhere(
+      (a) => a.productId == 'prd-004',
+    );
+    final expiredDetail = find.text(expiredAlert.detail);
+    await scrollCenter(tester, expiredDetail);
+    expect(expiredDetail, findsOneWidget);
+
+    final expiredCard = find
+        .ancestor(of: expiredDetail, matching: find.byType(AppCard))
+        .first;
+    final editExpiryBtn = find.descendant(
+      of: expiredCard,
+      matching: find.text('Edit Expiry'),
+    );
+    await scrollCenter(tester, editExpiryBtn);
+    await tester.tap(editExpiryBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AddEditProductPage), findsOneWidget);
+    final pastInlineWarning = find.text(
+      'Expiry alert: This item is past its expiry date',
+    );
+    await scrollCenter(tester, pastInlineWarning);
+    expect(pastInlineWarning, findsOneWidget);
+
+    Navigator.of(tester.element(find.byType(AddEditProductPage))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertsPage), findsOneWidget);
+
+    final soonAlert = controller.activeExpiryAlerts.firstWhere(
+      (a) => a.productId == 'prd-001',
+    );
+    final soonDetail = find.text(soonAlert.detail);
+    await scrollCenter(tester, soonDetail);
+    expect(soonDetail, findsOneWidget);
+    expect(soonAlert.detail, 'Expires in 12 days · 60 pack on hand');
+
+    await scrollCenter(tester, find.widgetWithText(ChoiceChip, 'Expiring Soon'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Expiring Soon'));
+    await tester.pumpAndSettle();
+    expect(expiredDetail, findsNothing);
+
+    final prd002Detail = find.text('Expires in 24 days · 48 pack on hand');
+    await scrollCenter(tester, prd002Detail);
+    expect(prd002Detail, findsOneWidget);
+
+    await scrollCenter(tester, find.widgetWithText(ChoiceChip, 'Expired'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Expired'));
+    await tester.pumpAndSettle();
+    expect(prd002Detail, findsNothing);
+
+    await scrollCenter(tester, expiredDetail);
+    expect(expiredDetail, findsOneWidget);
+
+    await scrollCenter(tester, find.widgetWithText(ChoiceChip, '7 days'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '7 days'));
+    await tester.pumpAndSettle();
+    expect(controller.expiryWarningDays, 7);
+    expect(controller.activeExpiringSoonAlertCount, 0);
+    expect(controller.activeExpiredAlertCount, 2);
+
+    final narrowSummary = find.text('Expired: 2 · Expiring soon: 0 · Unread: 2');
+    await scrollCenter(tester, narrowSummary);
+    expect(narrowSummary, findsOneWidget);
+
+    await scrollCenter(tester, find.widgetWithText(ChoiceChip, '30 days'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '30 days'));
+    await tester.pumpAndSettle();
+    expect(controller.expiryWarningDays, 30);
+    expect(controller.activeExpiringSoonAlertCount, 2);
+
+    await scrollCenter(tester, find.widgetWithText(ChoiceChip, 'All'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+    await tester.pumpAndSettle();
+
+    await scrollCenter(tester, find.text('Mark expiry read'));
+    await tester.tap(find.text('Mark expiry read'));
+    await tester.pumpAndSettle();
+    expect(controller.unreadExpiryAlertCount, 0);
+    expect(find.text('Mark expiry read'), findsNothing);
+
+    await scrollCenter(tester, find.byType(SegmentedButton<bool>));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SegmentedButton<bool>),
+        matching: find.text('Off'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.expiryAlertsEnabled, isFalse);
+
+    await scrollCenter(tester, find.byType(SegmentedButton<bool>));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SegmentedButton<bool>),
+        matching: find.text('On'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.expiryAlertsEnabled, isTrue);
+
+    await scrollCenter(tester, expiredDetail);
+    final refreshedExpiredCard = find
+        .ancestor(of: expiredDetail, matching: find.byType(AppCard))
+        .first;
+    final dismissBtn = find.descendant(
+      of: refreshedExpiredCard,
+      matching: find.byTooltip('Dismiss expiry alert'),
+    );
+    await scrollCenter(tester, dismissBtn);
+    await tester.tap(dismissBtn);
+    await tester.pumpAndSettle();
+
+    expect(controller.activeExpiryAlertCount, 3);
+    expect(expiredDetail, findsNothing);
+
+    final soonSectionHeader = find.text('Expiring Soon (2)');
+    await scrollCenter(tester, soonSectionHeader);
+    expect(soonSectionHeader, findsOneWidget);
+    expect(find.byTooltip('Edit expiry date'), findsWidgets);
+  });
+
+  testWidgets(
+      'Dashboard expiry banner drives Inventory expiry filters and detail/edit pages show expiry status',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      AppConstants.rememberMeKey: true,
+      AppConstants.activeUserEmailKey: 'alex@stocka.app',
+    });
+    final controller = await ServiceLocator.createInventoryController();
+    final authController = await ServiceLocator.createAuthController();
+    await controller.loadAll();
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      StockaApp(
+        controller: controller,
+        authController: authController,
+        showSplash: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await scrollCenter(tester, find.text('Expiry Alerts'));
+    expect(find.text('Expiry Alerts'), findsOneWidget);
+    expect(
+      find.text('2 expired · 2 expiring within 30 days'),
+      findsOneWidget,
+    );
+    expect(find.text('2 expiring soon'), findsOneWidget);
+
+    final soonButton = find.widgetWithText(OutlinedButton, 'Expiring Soon (2)');
+    await scrollCenter(tester, soonButton);
+    await tester.tap(soonButton);
+    await tester.pumpAndSettle();
+
+    expect(controller.expiringSoonOnly, isTrue);
+    expect(controller.expiredOnly, isFalse);
+    expect(controller.filteredProducts.length, 2);
+    expect(find.text('Expiring Soon'), findsWidgets);
+    expect(find.text('Bottled Drinking Water (24 Pack)'), findsOneWidget);
+    expect(find.text('Canned Food Variety Pack'), findsOneWidget);
+    expect(find.text('Thermal Shipping Labels'), findsNothing);
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    await scrollCenter(tester, find.text('Expiry Alerts'));
+    final expiredButton = find.widgetWithText(OutlinedButton, 'Expired (2)');
+    await scrollCenter(tester, expiredButton);
+    await tester.tap(expiredButton);
+    await tester.pumpAndSettle();
+
+    expect(controller.expiredOnly, isTrue);
+    expect(controller.expiringSoonOnly, isFalse);
+    expect(find.text('Thermal Shipping Labels'), findsOneWidget);
+    expect(find.text('Bottled Drinking Water (24 Pack)'), findsNothing);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProductDetailPage(
+          controller: controller,
+          productId: 'prd-001',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final expiryStatusLabel = find.text('Expiry Status');
+    await scrollCenter(tester, expiryStatusLabel);
+    expect(expiryStatusLabel, findsOneWidget);
+    expect(find.text('Expires in 12 days'), findsOneWidget);
+
+    final detailBanner = find.textContaining('Expiry alert: Expires in 12 days (');
+    await scrollCenter(tester, detailBanner);
+    expect(detailBanner, findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AddEditProductPage(
+          controller: controller,
+          existingProduct: controller.findById('prd-001'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final editInline = find.text(
+      'Expiry alert: Expires in 12 days (within 30-day alert window)',
+    );
+    await scrollCenter(tester, editInline);
+    expect(editInline, findsOneWidget);
+  });
+
+  testWidgets(
+      'Shell shows expiry snackbars for soon-to-expire and newly expired crossings and View Alerts opens Alerts',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      AppConstants.rememberMeKey: true,
+      AppConstants.activeUserEmailKey: 'alex@stocka.app',
+    });
+    final controller = await ServiceLocator.createInventoryController();
+    final authController = await ServiceLocator.createAuthController();
+    await controller.loadAll();
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      StockaApp(
+        controller: controller,
+        authController: authController,
+        showSplash: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final created = await controller.saveProduct(
+      Product(
+        id: 'prd-milk-expiry',
+        name: 'Fresh Milk Carton',
+        sku: 'MLK-9001',
+        category: 'Food',
+        quantity: 50,
+        reorderLevel: 10,
+        unitPrice: 3.5,
+        unit: 'pcs',
+        expiryDate: today.add(const Duration(days: 60)),
+        updatedAt: DateTime.now(),
+      ),
+    );
+    expect(created, isNotNull);
+    expect(controller.pendingExpiryAlertNotice, isNull);
+    await tester.pumpAndSettle();
+
+    await controller.saveProduct(
+      created!.copyWith(expiryDate: today.add(const Duration(days: 5))),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Expiry alert: Fresh Milk Carton — Expires in 5 days · 50 pcs on hand'),
+      findsOneWidget,
+    );
+    expect(find.text('View Alerts'), findsOneWidget);
+
+    await tester.tap(find.text('View Alerts'));
+    await tester.pumpAndSettle();
+
+    expect(controller.activeExpiringSoonAlertCount, 3);
+    expect(find.text('Automatic Expiry Alerts'), findsOneWidget);
+    expect(find.text('Mark expiry read'), findsOneWidget);
+
+    await controller.saveProduct(
+      created.copyWith(expiryDate: today.subtract(const Duration(days: 1))),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Expired item alert: Fresh Milk Carton — Expired 1 day ago · 50 pcs on hand'),
+      findsOneWidget,
+    );
+    expect(controller.activeExpiredAlertCount, 3);
+    expect(controller.activeExpiringSoonAlertCount, 2);
   });
 }

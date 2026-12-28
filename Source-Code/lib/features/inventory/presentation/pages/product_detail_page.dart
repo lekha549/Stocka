@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/animated_entrance.dart';
@@ -199,6 +200,50 @@ class ProductDetailPage extends StatelessWidget {
                             ),
                           ],
                         ),
+                        if (product.expiryDate != null &&
+                            (product.isExpired ||
+                                controller.isProductExpiringSoon(
+                                  product,
+                                ))) ...[
+                          const SizedBox(height: AppConstants.spaceLg),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(AppConstants.spaceMd),
+                            decoration: BoxDecoration(
+                              color: product.isExpired
+                                  ? AppColors.expiredBg
+                                  : AppColors.lowStockBg,
+                              borderRadius: BorderRadius.circular(
+                                AppConstants.radiusMd,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  product.isExpired
+                                      ? Icons.event_busy_rounded
+                                      : Icons.hourglass_top_rounded,
+                                  size: 20,
+                                  color: product.isExpired
+                                      ? AppColors.expired
+                                      : AppColors.lowStock,
+                                ),
+                                const SizedBox(width: AppConstants.spaceSm),
+                                Expanded(
+                                  child: Text(
+                                    '${product.isExpired ? 'Expired' : 'Expiry alert'}: ${product.expiryStatusLabel} (${DateFormatter.shortDate(product.expiryDate!)})',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: product.isExpired
+                                          ? AppColors.expired
+                                          : AppColors.lowStock,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: AppConstants.spaceXl),
                         Row(
                           children: [
@@ -267,6 +312,11 @@ class ProductDetailPage extends StatelessWidget {
                           _DetailRow(
                             label: 'Expiry Date',
                             value: DateFormatter.shortDate(product.expiryDate!),
+                          ),
+                          const Divider(height: AppConstants.spaceXl),
+                          _DetailRow(
+                            label: 'Expiry Status',
+                            value: product.expiryStatusLabel,
                           ),
                         ],
                         const Divider(height: AppConstants.spaceXl),

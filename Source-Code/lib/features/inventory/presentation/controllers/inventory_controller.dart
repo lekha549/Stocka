@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/category_catalog.dart';
 import '../../../../core/error/failures.dart';
+import '../../domain/entities/expiry_alert.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/stock_alert.dart';
 import '../../domain/entities/stock_movement.dart';
@@ -32,6 +33,10 @@ class InventoryController extends ChangeNotifier {
     _themeMode = _loadThemeMode();
     _lowStockAlertsEnabled =
         _prefs.getBool(AppConstants.lowStockAlertsEnabledKey) ?? true;
+    _expiryAlertsEnabled =
+        _prefs.getBool(AppConstants.expiryAlertsEnabledKey) ?? true;
+    _expiryWarningDays = _prefs.getInt(AppConstants.expiryWarningDaysKey) ??
+        AppConstants.expiryWarningDays;
   }
 
   final InventoryRepository _repository;
@@ -52,6 +57,7 @@ class InventoryController extends ChangeNotifier {
   String _selectedCategory = 'All';
   StockStatus? _statusFilter;
   bool _expiredOnly = false;
+  bool _expiringSoonOnly = false;
   MovementType? _movementFilter;
   String _movementSearchQuery = '';
   ThemeMode _themeMode = ThemeMode.system;
@@ -59,6 +65,11 @@ class InventoryController extends ChangeNotifier {
   bool _stockAlertsLoaded = false;
   bool _lowStockAlertsEnabled = true;
   StockAlert? _pendingAlertNotice;
+  List<ExpiryAlert> _expiryAlerts = [];
+  bool _expiryAlertsLoaded = false;
+  bool _expiryAlertsEnabled = true;
+  int _expiryWarningDays = AppConstants.expiryWarningDays;
+  ExpiryAlert? _pendingExpiryAlertNotice;
 
   List<Product> get products => List.unmodifiable(_products);
   List<StockMovement> get movements => List.unmodifiable(_movements);
@@ -68,17 +79,34 @@ class InventoryController extends ChangeNotifier {
   String get selectedCategory => _selectedCategory;
   StockStatus? get statusFilter => _statusFilter;
   bool get expiredOnly => _expiredOnly;
+  bool get expiringSoonOnly => _expiringSoonOnly;
   MovementType? get movementFilter => _movementFilter;
   String get movementSearchQuery => _movementSearchQuery;
   ThemeMode get themeMode => _themeMode;
 
-  InventorySummary get summary => _getSummary(_products);
+  InventorySummary get summary => _getSummary(
+        _products,
+        expiryWarningDays: _expiryWarningDays,
+      );
 
   List<String> get availableCategories =>
       const ['All', ...AppConstants.categories];
 
   List<Product> get expiredProducts =>
       _products.where((p) => p.isExpired).toList();
+
+  List<Product> get expiringSoonProducts {
+    final list = _products
+        .where((p) => p.isExpiringWithinDays(_expiryWarningDays))
+        .toList();
+    list.sort(
+      (a, b) => (a.daysUntilExpiry ?? 0).compareTo(b.daysUntilExpiry ?? 0),
+    );
+    return list;
+  }
+
+  bool isProductExpiringSoon(Product product) =>
+      product.isExpiringWithinDays(_expiryWarningDays);
 
   List<Product> get alertProducts => _products
       .where((p) => p.isExpired || p.status != StockStatus.inStock)
@@ -92,11 +120,12 @@ class InventoryController extends ChangeNotifier {
       _searchQuery.trim().isNotEmpty ||
       _selectedCategory != 'All' ||
       _statusFilter != null ||
-      _expiredOnly;
+      _expiredOnly ||
+      _expiringSoonOnly;
 
   int get activeFilterCount =>
       (_selectedCategory != 'All' ? 1 : 0) +
-      (_statusFilter != null || _expiredOnly ? 1 : 0);
+      (_statusFilter != null || _expiredOnly || _expiringSoonOnly ? 1 : 0);
 
   bool get lowStockAlertsEnabled => _lowStockAlertsEnabled;
 
@@ -130,6 +159,60 @@ class InventoryController extends ChangeNotifier {
         ),
       );
 
+  bool get expiryAlertsEnabled => _expiryAlertsEnabled;
+  int get expiryWarningDays => _expiryWarningDays;
+
+  List<ExpiryAlert> get expiryAlerts =>
+      _sortedExpiryView(_expiryAlerts.where((a) => !a.isDismissed));
+
+  List<ExpiryAlert> get activeExpiryAlerts => _sortedExpiryView(
+        _expiryAlerts.where((a) => !a.isDismissed && !a.isResolved),
+      );
+
+  int get activeExpiryAlertCount => _expiryAlerts
+      .where((a) => !a.isDismissed && !a.isResolved)
+      .length;
+
+  int get activeExpiredAlertCount => _expiryAlerts
+      .where(
+        (a) =>
+            !a.isDismissed &&
+            !a.isResolved &&
+            a.type == ExpiryAlertType.expired,
+      )
+      .length;
+
+  int get activeExpiringSoonAlertCount => _expiryAlerts
+      .where(
+        (a) =>
+            !a.isDismissed &&
+            !a.isResolved &&
+            a.type == ExpiryAlertType.expiringSoon,
+      )
+      .length;
+
+  int get unreadExpiryAlertCount => _expiryAlerts
+      .where((a) => !a.isDismissed && !a.isResolved && !a.isRead)
+      .length;
+
+  int get totalUnreadAlertCount =>
+      unreadStockAlertCount + unreadExpiryAlertCount;
+
+  ExpiryAlert? get pendingExpiryAlertNotice => _pendingExpiryAlertNotice;
+
+  ExpiryAlert? consumePendingExpiryAlertNotice() {
+    final alert = _pendingExpiryAlertNotice;
+    _pendingExpiryAlertNotice = null;
+    return alert;
+  }
+
+  List<ExpiryAlert> expiryAlertsForProduct(String productId) =>
+      List.unmodifiable(
+        _expiryAlerts.where(
+          (a) => a.productId == productId && !a.isDismissed,
+        ),
+      );
+
   List<Product> get filteredProducts {
     final tokens = _searchQuery
         .trim()
@@ -143,7 +226,9 @@ class InventoryController extends ChangeNotifier {
           normalizedCategory == _selectedCategory;
       final matchesStatus = _expiredOnly
           ? product.isExpired
-          : _statusFilter == null || product.status == _statusFilter;
+          : _expiringSoonOnly
+              ? product.isExpiringWithinDays(_expiryWarningDays)
+              : _statusFilter == null || product.status == _statusFilter;
       final haystack = [
         product.name,
         product.sku,
@@ -228,6 +313,10 @@ class InventoryController extends ChangeNotifier {
         changedProductId: changedProductId,
         before: before,
       );
+      await _syncExpiryAlerts(
+        changedProductId: changedProductId,
+        before: before,
+      );
     } catch (e) {
       _errorMessage = 'Failed to load inventory: $e';
     } finally {
@@ -251,16 +340,35 @@ class InventoryController extends ChangeNotifier {
   }
 
   void setStatusFilter(StockStatus? status) {
-    if (_statusFilter == status && !_expiredOnly) return;
+    if (_statusFilter == status && !_expiredOnly && !_expiringSoonOnly) return;
     _statusFilter = status;
     _expiredOnly = false;
+    _expiringSoonOnly = false;
     notifyListeners();
   }
 
   void setExpiredOnly(bool value) {
-    if (_expiredOnly == value && (value || _statusFilter == null)) return;
+    if (_expiredOnly == value && (value || (_statusFilter == null && !_expiringSoonOnly))) {
+      return;
+    }
     _expiredOnly = value;
-    if (value) _statusFilter = null;
+    if (value) {
+      _statusFilter = null;
+      _expiringSoonOnly = false;
+    }
+    notifyListeners();
+  }
+
+  void setExpiringSoonOnly(bool value) {
+    if (_expiringSoonOnly == value &&
+        (value || (_statusFilter == null && !_expiredOnly))) {
+      return;
+    }
+    _expiringSoonOnly = value;
+    if (value) {
+      _statusFilter = null;
+      _expiredOnly = false;
+    }
     notifyListeners();
   }
 
@@ -288,11 +396,13 @@ class InventoryController extends ChangeNotifier {
     _selectedCategory = 'All';
     _statusFilter = null;
     _expiredOnly = false;
+    _expiringSoonOnly = false;
     notifyListeners();
   }
 
   Future<Product?> saveProduct(Product product) async {
     _pendingAlertNotice = null;
+    _pendingExpiryAlertNotice = null;
     try {
       final before = findById(product.id);
       final saved = await _saveProduct(product);
@@ -328,6 +438,7 @@ class InventoryController extends ChangeNotifier {
     String reason = '',
   }) async {
     _pendingAlertNotice = null;
+    _pendingExpiryAlertNotice = null;
     try {
       final before = findById(productId);
       await _adjustStock(
@@ -392,11 +503,77 @@ class InventoryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setExpiryAlertsEnabled(bool enabled) async {
+    if (_expiryAlertsEnabled == enabled) return;
+    _expiryAlertsEnabled = enabled;
+    await _prefs.setBool(AppConstants.expiryAlertsEnabledKey, enabled);
+    if (!enabled) _pendingExpiryAlertNotice = null;
+    await _syncExpiryAlerts();
+    notifyListeners();
+  }
+
+  Future<void> setExpiryWarningDays(int days) async {
+    if (days <= 0 || _expiryWarningDays == days) return;
+    _expiryWarningDays = days;
+    await _prefs.setInt(AppConstants.expiryWarningDaysKey, days);
+    await _syncExpiryAlerts();
+    notifyListeners();
+  }
+
+  Future<void> markExpiryAlertRead(String alertId) async {
+    final index = _expiryAlerts.indexWhere((a) => a.id == alertId);
+    if (index < 0 || _expiryAlerts[index].isRead) return;
+    _expiryAlerts[index] = _expiryAlerts[index].copyWith(isRead: true);
+    await _persistExpiryAlerts();
+    notifyListeners();
+  }
+
+  Future<void> markAllExpiryAlertsRead() async {
+    var changed = false;
+    for (var i = 0; i < _expiryAlerts.length; i++) {
+      if (!_expiryAlerts[i].isRead) {
+        _expiryAlerts[i] = _expiryAlerts[i].copyWith(isRead: true);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    await _persistExpiryAlerts();
+    notifyListeners();
+  }
+
+  Future<void> dismissExpiryAlert(String alertId) async {
+    final index = _expiryAlerts.indexWhere((a) => a.id == alertId);
+    if (index < 0) return;
+    _expiryAlerts[index] = _expiryAlerts[index].copyWith(
+      isDismissed: true,
+      isRead: true,
+    );
+    await _persistExpiryAlerts();
+    notifyListeners();
+  }
+
+  Future<void> clearResolvedExpiryAlerts() async {
+    _expiryAlerts.removeWhere((a) => a.isResolved || a.isDismissed);
+    await _persistExpiryAlerts();
+    notifyListeners();
+  }
+
   Future<void> resetDemoData() async {
     _stockAlerts = [];
     _stockAlertsLoaded = true;
     _pendingAlertNotice = null;
     await _persistStockAlerts();
+    _expiryAlerts = [];
+    _expiryAlertsLoaded = true;
+    _pendingExpiryAlertNotice = null;
+    await _persistExpiryAlerts();
+    _expiryAlertsEnabled = true;
+    _expiryWarningDays = AppConstants.expiryWarningDays;
+    await _prefs.setBool(AppConstants.expiryAlertsEnabledKey, true);
+    await _prefs.setInt(
+      AppConstants.expiryWarningDaysKey,
+      AppConstants.expiryWarningDays,
+    );
     await _repository.resetDemoData();
     clearInventoryFilters();
     await _loadAllInternal();
@@ -585,6 +762,202 @@ class InventoryController extends ChangeNotifier {
     if (dirty) {
       _sortStockAlerts();
       await _persistStockAlerts();
+    }
+  }
+
+  List<ExpiryAlert> _sortedExpiryView(Iterable<ExpiryAlert> source) {
+    final list = source.toList();
+    list.sort((a, b) {
+      if (a.isResolved != b.isResolved) return a.isResolved ? 1 : -1;
+      if (a.type != b.type) {
+        return a.type == ExpiryAlertType.expired ? -1 : 1;
+      }
+      final dayCmp = a.daysRemaining.compareTo(b.daysRemaining);
+      if (dayCmp != 0) return dayCmp;
+      return b.createdAt.compareTo(a.createdAt);
+    });
+    return List.unmodifiable(list);
+  }
+
+  void _loadExpiryAlertsOnce() {
+    if (_expiryAlertsLoaded) return;
+    _expiryAlertsLoaded = true;
+    final raw = _prefs.getString(AppConstants.expiryAlertsStorageKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      _expiryAlerts = decoded
+          .map(
+            (e) => ExpiryAlert.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
+          .toList();
+    } catch (_) {
+      _expiryAlerts = [];
+    }
+  }
+
+  void _replaceExpiryAlert(ExpiryAlert updated) {
+    final index = _expiryAlerts.indexWhere((a) => a.id == updated.id);
+    if (index >= 0) _expiryAlerts[index] = updated;
+  }
+
+  Future<void> _persistExpiryAlerts() async {
+    await _prefs.setString(
+      AppConstants.expiryAlertsStorageKey,
+      jsonEncode(_expiryAlerts.map((a) => a.toJson()).toList()),
+    );
+  }
+
+  ExpiryAlert _buildExpiryAlert(Product product) {
+    return ExpiryAlert(
+      id: 'exp-${DateTime.now().microsecondsSinceEpoch}-${product.id}',
+      productId: product.id,
+      productName: product.name,
+      productSku: product.sku,
+      type: product.isExpired
+          ? ExpiryAlertType.expired
+          : ExpiryAlertType.expiringSoon,
+      quantity: product.quantity,
+      unit: product.unit,
+      expiryDate: product.expiryDate!,
+      daysRemaining: product.daysUntilExpiry ?? 0,
+      windowDays: _expiryWarningDays,
+      createdAt: DateTime.now(),
+    );
+  }
+
+  bool _needsExpiryAttention(Product product) =>
+      product.expiryDate != null &&
+      (product.isExpired ||
+          product.isExpiringWithinDays(_expiryWarningDays));
+
+  Future<void> _syncExpiryAlerts({
+    String? changedProductId,
+    Product? before,
+  }) async {
+    _loadExpiryAlertsOnce();
+    var dirty = false;
+
+    final validProductIds = _products.map((p) => p.id).toSet();
+    final originalCount = _expiryAlerts.length;
+    _expiryAlerts.removeWhere((a) => !validProductIds.contains(a.productId));
+    if (_expiryAlerts.length != originalCount) dirty = true;
+
+    for (final product in _products) {
+      final active = _expiryAlerts
+          .where(
+            (a) =>
+                a.productId == product.id &&
+                !a.isResolved &&
+                !a.isDismissed,
+          )
+          .toList();
+
+      if (!_needsExpiryAttention(product)) {
+        for (final alert in active) {
+          _replaceExpiryAlert(alert.copyWith(isResolved: true, isRead: true));
+          dirty = true;
+        }
+        continue;
+      }
+
+      final targetType = product.isExpired
+          ? ExpiryAlertType.expired
+          : ExpiryAlertType.expiringSoon;
+      final daysRemaining = product.daysUntilExpiry ?? 0;
+      if (active.isNotEmpty) {
+        final existing = active.first;
+        if (existing.type != targetType ||
+            existing.quantity != product.quantity ||
+            existing.unit != product.unit ||
+            existing.expiryDate != product.expiryDate ||
+            existing.daysRemaining != daysRemaining ||
+            existing.windowDays != _expiryWarningDays ||
+            existing.productName != product.name ||
+            existing.productSku != product.sku) {
+          _replaceExpiryAlert(
+            existing.copyWith(
+              type: targetType,
+              quantity: product.quantity,
+              unit: product.unit,
+              expiryDate: product.expiryDate,
+              daysRemaining: daysRemaining,
+              windowDays: _expiryWarningDays,
+              productName: product.name,
+              productSku: product.sku,
+            ),
+          );
+          dirty = true;
+        }
+      }
+    }
+
+    if (changedProductId != null) {
+      final after = findById(changedProductId);
+      if (after != null &&
+          _expiryAlertsEnabled &&
+          _needsExpiryAttention(after)) {
+        final crossed = before == null ||
+            before.expiryDate != after.expiryDate ||
+            !_needsExpiryAttention(before) ||
+            (!before.isExpired && after.isExpired);
+        if (crossed) {
+          final active = _expiryAlerts
+              .where(
+                (a) =>
+                    a.productId == after.id &&
+                    !a.isResolved &&
+                    !a.isDismissed,
+              )
+              .toList();
+          final ExpiryAlert alert;
+          if (active.isNotEmpty) {
+            alert = active.first.copyWith(
+              type: after.isExpired
+                  ? ExpiryAlertType.expired
+                  : ExpiryAlertType.expiringSoon,
+              quantity: after.quantity,
+              unit: after.unit,
+              expiryDate: after.expiryDate,
+              daysRemaining: after.daysUntilExpiry ?? 0,
+              windowDays: _expiryWarningDays,
+              productName: after.name,
+              productSku: after.sku,
+              createdAt: DateTime.now(),
+              isRead: false,
+            );
+            _replaceExpiryAlert(alert);
+          } else {
+            alert = _buildExpiryAlert(after);
+            _expiryAlerts.insert(0, alert);
+          }
+          _pendingExpiryAlertNotice = alert;
+          dirty = true;
+        }
+      }
+    }
+
+    if (_expiryAlertsEnabled) {
+      for (final product in _products) {
+        if (!_needsExpiryAttention(product)) continue;
+        if (changedProductId != null && product.id == changedProductId) {
+          continue;
+        }
+        final hasActive = _expiryAlerts.any(
+          (a) => a.productId == product.id && !a.isResolved && !a.isDismissed,
+        );
+        final hasDismissed = _expiryAlerts.any(
+          (a) => a.productId == product.id && a.isDismissed,
+        );
+        if (!hasActive && !hasDismissed) {
+          _expiryAlerts.insert(0, _buildExpiryAlert(product));
+          dirty = true;
+        }
+      }
+    }
+
+    if (dirty) {
+      await _persistExpiryAlerts();
     }
   }
 

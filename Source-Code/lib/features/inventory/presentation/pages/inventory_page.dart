@@ -162,7 +162,8 @@ class _InventoryPageState extends State<InventoryPage> {
                               _StatusFilterChip(
                                 label: 'All Status',
                                 selected: controller.statusFilter == null &&
-                                    !controller.expiredOnly,
+                                    !controller.expiredOnly &&
+                                    !controller.expiringSoonOnly,
                                 onTap: () => controller.setStatusFilter(null),
                               ),
                               const SizedBox(width: AppConstants.spaceSm),
@@ -195,6 +196,14 @@ class _InventoryPageState extends State<InventoryPage> {
                                 selected: controller.expiredOnly,
                                 onTap: () =>
                                     controller.setExpiredOnly(!controller.expiredOnly),
+                              ),
+                              const SizedBox(width: AppConstants.spaceSm),
+                              _StatusFilterChip(
+                                label: 'Expiring Soon',
+                                selected: controller.expiringSoonOnly,
+                                onTap: () => controller.setExpiringSoonOnly(
+                                  !controller.expiringSoonOnly,
+                                ),
                               ),
                             ],
                           ),
@@ -281,6 +290,12 @@ class _InventoryPageState extends State<InventoryPage> {
                                   label: const Text('Expired'),
                                   onDeleted: () =>
                                       controller.setExpiredOnly(false),
+                                )
+                              else if (controller.expiringSoonOnly)
+                                InputChip(
+                                  label: const Text('Expiring Soon'),
+                                  onDeleted: () =>
+                                      controller.setExpiringSoonOnly(false),
                                 )
                               else if (controller.statusFilter != null)
                                 InputChip(

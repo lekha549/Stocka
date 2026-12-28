@@ -33,6 +33,7 @@ class _InventoryFilterSheetState extends State<InventoryFilterSheet> {
   late String _category;
   StockStatus? _status;
   bool _expiredOnly = false;
+  bool _expiringSoonOnly = false;
 
   @override
   void initState() {
@@ -40,12 +41,15 @@ class _InventoryFilterSheetState extends State<InventoryFilterSheet> {
     _category = widget.controller.selectedCategory;
     _status = widget.controller.statusFilter;
     _expiredOnly = widget.controller.expiredOnly;
+    _expiringSoonOnly = widget.controller.expiringSoonOnly;
   }
 
   void _apply() {
     widget.controller.setSelectedCategory(_category);
     if (_expiredOnly) {
       widget.controller.setExpiredOnly(true);
+    } else if (_expiringSoonOnly) {
+      widget.controller.setExpiringSoonOnly(true);
     } else {
       widget.controller.setStatusFilter(_status);
     }
@@ -57,6 +61,7 @@ class _InventoryFilterSheetState extends State<InventoryFilterSheet> {
       _category = 'All';
       _status = null;
       _expiredOnly = false;
+      _expiringSoonOnly = false;
     });
   }
 
@@ -140,21 +145,26 @@ class _InventoryFilterSheetState extends State<InventoryFilterSheet> {
               children: [
                 FilterChip(
                   label: const Text('All Status'),
-                  selected: _status == null && !_expiredOnly,
+                  selected:
+                      _status == null && !_expiredOnly && !_expiringSoonOnly,
                   showCheckmark: false,
                   onSelected: (_) => setState(() {
                     _status = null;
                     _expiredOnly = false;
+                    _expiringSoonOnly = false;
                   }),
                 ),
                 for (final status in StockStatus.values)
                   FilterChip(
                     label: Text(status.label),
-                    selected: _status == status && !_expiredOnly,
+                    selected: _status == status &&
+                        !_expiredOnly &&
+                        !_expiringSoonOnly,
                     showCheckmark: false,
                     onSelected: (_) => setState(() {
                       _status = status;
                       _expiredOnly = false;
+                      _expiringSoonOnly = false;
                     }),
                   ),
                 FilterChip(
@@ -163,6 +173,17 @@ class _InventoryFilterSheetState extends State<InventoryFilterSheet> {
                   showCheckmark: false,
                   onSelected: (_) => setState(() {
                     _expiredOnly = true;
+                    _expiringSoonOnly = false;
+                    _status = null;
+                  }),
+                ),
+                FilterChip(
+                  label: const Text('Expiring Soon'),
+                  selected: _expiringSoonOnly,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() {
+                    _expiringSoonOnly = true;
+                    _expiredOnly = false;
                     _status = null;
                   }),
                 ),

@@ -9,6 +9,7 @@ import 'package:stocka/core/utils/validators.dart';
 import 'package:stocka/features/inventory/data/datasources/inventory_local_datasource.dart';
 import 'package:stocka/features/inventory/data/models/product_model.dart';
 import 'package:stocka/features/inventory/data/repositories/inventory_repository_impl.dart';
+import 'package:stocka/features/inventory/domain/entities/expiry_alert.dart';
 import 'package:stocka/features/inventory/domain/entities/product.dart';
 import 'package:stocka/features/inventory/domain/entities/stock_alert.dart';
 import 'package:stocka/features/inventory/domain/entities/stock_movement.dart';
@@ -558,6 +559,310 @@ void main() {
       final deleted = await controller.deleteProduct(created.id);
       expect(deleted, isTrue);
       expect(controller.stockAlertsForProduct(created.id), isEmpty);
+    });
+  });
+
+  group('Automatic expiry alerts', () {
+    DateTime midnightToday() {
+      final now = DateTime.now();
+      return DateTime(now.year, now.month, now.day);
+    }
+
+    Product sampleProduct(String id, DateTime? expiry) {
+      final today = midnightToday();
+      return Product(
+        id: id,
+        name: 'Perishable $id',
+        sku: 'EXP-$id',
+        category: 'Food',
+        quantity: 40,
+        reorderLevel: 5,
+        unitPrice: 10,
+        unit: 'pcs',
+        expiryDate: expiry,
+        updatedAt: today,
+      );
+    }
+
+    test('Product expiry helpers and summary compute calendar-day windows', () {
+      final today = midnightToday();
+      final inWindow = sampleProduct('a', today.add(const Duration(days: 12)));
+      final expToday = sampleProduct('b', today);
+      final expiredOne = sampleProduct(
+        'c',
+        today.subtract(const Duration(days: 1)),
+      );
+      final expiredFour = sampleProduct(
+        'd',
+        today.subtract(const Duration(days: 4)),
+      );
+      final farFuture = sampleProduct(
+        'e',
+        today.add(const Duration(days: 45)),
+      );
+      final noExpiry = sampleProduct('f', null);
+
+      expect(inWindow.daysUntilExpiry, 12);
+      expect(inWindow.isExpiringSoon, isTrue);
+      expect(inWindow.isExpiringWithinDays(14), isTrue);
+      expect(inWindow.isExpiringWithinDays(7), isFalse);
+      expect(inWindow.expiryStatusLabel, 'Expires in 12 days');
+
+      expect(expToday.isExpired, isFalse);
+      expect(expToday.isExpiringWithinDays(7), isTrue);
+      expect(expToday.expiryStatusLabel, 'Expires today');
+      expect(expToday.copyWith(expiryDate: today.add(const Duration(days: 1))).expiryStatusLabel, 'Expires in 1 day');
+
+      expect(expiredOne.isExpired, isTrue);
+      expect(expiredOne.daysUntilExpiry, -1);
+      expect(expiredOne.isExpiringWithinDays(30), isFalse);
+      expect(expiredOne.expiryStatusLabel, 'Expired 1 day ago');
+      expect(expiredFour.expiryStatusLabel, 'Expired 4 days ago');
+      expect(farFuture.isExpiringSoon, isFalse);
+      expect(farFuture.expiryStatusLabel, 'Expires in 45 days');
+      expect(noExpiry.daysUntilExpiry, isNull);
+      expect(noExpiry.expiryStatusLabel, 'No expiry date');
+
+      final summary = const GetInventorySummary()(
+        [inWindow, expToday, expiredOne, farFuture, noExpiry],
+        expiryWarningDays: 14,
+      );
+      expect(summary.expiringSoonCount, 2);
+      expect(summary.expiredCount, 1);
+      expect(summary.alertCount, 1);
+      expect(summary.availableItems, 4);
+    });
+
+    test('seeds active expiry alerts for expired and soon-to-expire items and persists across restarts',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = await ServiceLocator.createInventoryController();
+      await controller.loadAll();
+
+      expect(controller.expiredProducts.length, 2);
+      expect(controller.expiringSoonProducts.map((p) => p.id), [
+        'prd-001',
+        'prd-002',
+      ]);
+      expect(controller.summary.expiredCount, 2);
+      expect(controller.summary.expiringSoonCount, 2);
+      expect(controller.activeExpiryAlertCount, 4);
+      expect(controller.activeExpiredAlertCount, 2);
+      expect(controller.activeExpiringSoonAlertCount, 2);
+      expect(controller.unreadExpiryAlertCount, 4);
+      expect(controller.totalUnreadAlertCount, 8);
+      expect(controller.pendingExpiryAlertNotice, isNull);
+
+      final active = controller.activeExpiryAlerts;
+      expect(active[0].type, ExpiryAlertType.expired);
+      expect(active[1].type, ExpiryAlertType.expired);
+      expect(active[2].type, ExpiryAlertType.expiringSoon);
+      expect(active[3].type, ExpiryAlertType.expiringSoon);
+      expect(active[0].headline, 'Expired item alert');
+      expect(active[2].headline, 'Expiry alert');
+
+      final waterAlert = active.firstWhere((a) => a.productId == 'prd-001');
+      expect(waterAlert.detail, 'Expires in 12 days · 60 pack on hand');
+      expect(waterAlert.daysRemaining, 12);
+      expect(waterAlert.windowDays, 30);
+
+      final restarted = await ServiceLocator.createInventoryController();
+      await restarted.loadAll();
+      expect(restarted.activeExpiryAlertCount, 4);
+      expect(
+        restarted
+            .expiryAlertsForProduct('prd-001')
+            .map((a) => a.id),
+        [waterAlert.id],
+      );
+    });
+
+    test('saveProduct crossings raise alerts, escalate to expired and auto-resolve when extended',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = await ServiceLocator.createInventoryController();
+      await controller.loadAll();
+
+      final initialActive = controller.activeExpiryAlertCount;
+      final initialExpired = controller.activeExpiredAlertCount;
+      final today = midnightToday();
+
+      final created = await controller.saveProduct(
+        sampleProduct('exp-cross', today.add(const Duration(days: 5))),
+      );
+      expect(created, isNotNull);
+      final notice = controller.pendingExpiryAlertNotice;
+      expect(notice, isNotNull);
+      expect(notice!.productId, created!.id);
+      expect(notice.type, ExpiryAlertType.expiringSoon);
+      expect(notice.headline, 'Expiry alert');
+      expect(notice.detail, 'Expires in 5 days · 40 pcs on hand');
+      expect(controller.activeExpiryAlertCount, initialActive + 1);
+      expect(controller.consumePendingExpiryAlertNotice(), isNotNull);
+      expect(controller.pendingExpiryAlertNotice, isNull);
+
+      await controller.saveProduct(created);
+      expect(controller.pendingExpiryAlertNotice, isNull);
+
+      final pastDate = today.subtract(const Duration(days: 2));
+      final escalated = await controller.saveProduct(
+        created.copyWith(expiryDate: pastDate),
+      );
+      expect(escalated, isNotNull);
+      final expiredNotice = controller.pendingExpiryAlertNotice;
+      expect(expiredNotice, isNotNull);
+      expect(expiredNotice!.type, ExpiryAlertType.expired);
+      expect(expiredNotice.headline, 'Expired item alert');
+      expect(expiredNotice.detail, 'Expired 2 days ago · 40 pcs on hand');
+      expect(expiredNotice.daysRemaining, -2);
+      expect(controller.expiryAlertsForProduct(created.id).length, 1);
+      expect(controller.activeExpiryAlertCount, initialActive + 1);
+      expect(controller.activeExpiredAlertCount, initialExpired + 1);
+      controller.consumePendingExpiryAlertNotice();
+
+      await controller.adjustStock(
+        productId: created.id,
+        type: MovementType.stockIn,
+        amount: 5,
+        reason: 'Receipt',
+      );
+      expect(controller.pendingExpiryAlertNotice, isNull);
+      expect(
+        controller.expiryAlertsForProduct(created.id).single.quantity,
+        45,
+      );
+      expect(
+        controller.expiryAlertsForProduct(created.id).single.detail,
+        contains('45 pcs on hand'),
+      );
+
+      await controller.saveProduct(
+        escalated!.copyWith(
+          expiryDate: today.add(const Duration(days: 120)),
+        ),
+      );
+      expect(controller.pendingExpiryAlertNotice, isNull);
+      expect(controller.activeExpiryAlertCount, initialActive);
+      expect(controller.activeExpiredAlertCount, initialExpired);
+      expect(controller.expiryAlertsForProduct(created.id).single.isResolved, isTrue);
+      expect(
+        controller.activeExpiryAlerts.any((a) => a.productId == created.id),
+        isFalse,
+      );
+
+      final roundTrip = ExpiryAlert.fromJson(expiredNotice.toJson());
+      expect(roundTrip.id, expiredNotice.id);
+      expect(roundTrip.productId, expiredNotice.productId);
+      expect(roundTrip.type, ExpiryAlertType.expired);
+      expect(roundTrip.quantity, expiredNotice.quantity);
+      expect(roundTrip.daysRemaining, expiredNotice.daysRemaining);
+      expect(roundTrip.windowDays, expiredNotice.windowDays);
+      expect(roundTrip.expiryDate, expiredNotice.expiryDate);
+      expect(roundTrip.isRead, expiredNotice.isRead);
+
+      await controller.clearResolvedExpiryAlerts();
+      expect(controller.expiryAlertsForProduct(created.id), isEmpty);
+    });
+
+    test('window changes, toggle, read, dismiss, filter and delete cleanup manage expiry alerts',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = await ServiceLocator.createInventoryController();
+      await controller.loadAll();
+
+      await controller.setExpiryWarningDays(7);
+      expect(controller.expiryWarningDays, 7);
+      expect(controller.expiringSoonProducts, isEmpty);
+      expect(controller.summary.expiringSoonCount, 0);
+      expect(controller.activeExpiringSoonAlertCount, 0);
+      expect(controller.activeExpiredAlertCount, 2);
+      expect(controller.activeExpiryAlertCount, 2);
+      expect(controller.pendingExpiryAlertNotice, isNull);
+
+      await controller.setExpiryWarningDays(0);
+      expect(controller.expiryWarningDays, 7);
+
+      await controller.setExpiryWarningDays(14);
+      expect(controller.expiringSoonProducts.map((p) => p.id), ['prd-001']);
+      expect(controller.activeExpiringSoonAlertCount, 1);
+      expect(controller.activeExpiryAlertCount, 3);
+      expect(controller.pendingExpiryAlertNotice, isNull);
+
+      await controller.setExpiryWarningDays(30);
+      expect(controller.activeExpiringSoonAlertCount, 2);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt(AppConstants.expiryWarningDaysKey), 30);
+
+      await controller.setExpiryAlertsEnabled(false);
+      expect(controller.expiryAlertsEnabled, isFalse);
+      expect(prefs.getBool(AppConstants.expiryAlertsEnabledKey), isFalse);
+
+      final today = midnightToday();
+      final muted = await controller.saveProduct(
+        sampleProduct('exp-muted', today.add(const Duration(days: 3))),
+      );
+      expect(muted, isNotNull);
+      expect(controller.pendingExpiryAlertNotice, isNull);
+      expect(
+        controller.activeExpiryAlerts.any((a) => a.productId == muted!.id),
+        isFalse,
+      );
+
+      await controller.setExpiryAlertsEnabled(true);
+      expect(controller.expiryAlertsEnabled, isTrue);
+      final mutedId = muted!.id;
+      expect(
+        controller.activeExpiryAlerts.any((a) => a.productId == mutedId),
+        isTrue,
+      );
+
+      final unreadBefore = controller.unreadExpiryAlertCount;
+      final firstUnread = controller.activeExpiryAlerts.firstWhere(
+        (a) => !a.isRead,
+      );
+      await controller.markExpiryAlertRead(firstUnread.id);
+      expect(controller.unreadExpiryAlertCount, unreadBefore - 1);
+      await controller.markAllExpiryAlertsRead();
+      expect(controller.unreadExpiryAlertCount, 0);
+
+      final dismissedProductId = 'prd-002';
+      final toDismiss = controller.activeExpiryAlerts.firstWhere(
+        (a) => a.productId == dismissedProductId,
+      );
+      final activeBeforeDismiss = controller.activeExpiryAlertCount;
+      await controller.dismissExpiryAlert(toDismiss.id);
+      expect(controller.activeExpiryAlertCount, activeBeforeDismiss - 1);
+      expect(
+        controller.expiryAlerts.any((a) => a.id == toDismiss.id),
+        isFalse,
+      );
+      await controller.loadAll();
+      expect(
+        controller.activeExpiryAlerts.any(
+          (a) => a.productId == dismissedProductId,
+        ),
+        isFalse,
+      );
+
+      controller.setExpiringSoonOnly(true);
+      expect(controller.expiringSoonOnly, isTrue);
+      expect(controller.expiredOnly, isFalse);
+      expect(controller.activeFilterCount, 1);
+      expect(
+        controller.filteredProducts.map((p) => p.id),
+        unorderedEquals(['prd-001', 'prd-002', mutedId]),
+      );
+      controller.setExpiredOnly(true);
+      expect(controller.expiredOnly, isTrue);
+      expect(controller.expiringSoonOnly, isFalse);
+      controller.clearInventoryFilters();
+      expect(controller.hasActiveFilters, isFalse);
+
+      await controller.deleteProduct(mutedId);
+      expect(controller.expiryAlertsForProduct(mutedId), isEmpty);
+      await controller.clearResolvedExpiryAlerts();
+      expect(controller.expiryAlerts.every((a) => !a.isResolved), isTrue);
     });
   });
 

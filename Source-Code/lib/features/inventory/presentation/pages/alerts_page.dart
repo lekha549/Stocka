@@ -11,6 +11,7 @@ import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/stock_status_badge.dart';
 import '../../../../core/widgets/theme_mode_button.dart';
+import '../../domain/entities/expiry_alert.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/stock_alert.dart';
 import '../../domain/entities/stock_movement.dart';
@@ -33,6 +34,8 @@ class AlertsPage extends StatefulWidget {
 
 class _AlertsPageState extends State<AlertsPage> {
   String _alertFilter = 'active';
+  String _expiryTypeFilter = 'all';
+  bool _showExpiryHistory = false;
 
   InventoryController get controller => widget.controller;
 
@@ -51,16 +54,30 @@ class _AlertsPageState extends State<AlertsPage> {
     final lowStock = controller.products
         .where((p) => !p.isExpired && p.status == StockStatus.lowStock)
         .toList();
+    final expiringSoon = controller.expiringSoonProducts;
     final outOfStock = controller.products
         .where((p) => !p.isExpired && p.status == StockStatus.outOfStock)
         .toList();
     final pad = ResponsiveLayout.horizontalPadding(context);
     final hasAlerts = expired.isNotEmpty ||
+        expiringSoon.isNotEmpty ||
         lowStock.isNotEmpty ||
         outOfStock.isNotEmpty;
     final feedAlerts = _alertFilter == 'active'
         ? controller.activeStockAlerts
         : controller.stockAlerts;
+    final baseExpiryAlerts = _showExpiryHistory
+        ? controller.expiryAlerts
+        : controller.activeExpiryAlerts;
+    final expiryFeed = baseExpiryAlerts.where((a) {
+      if (_expiryTypeFilter == 'expired') {
+        return a.type == ExpiryAlertType.expired;
+      }
+      if (_expiryTypeFilter == 'expiringSoon') {
+        return a.type == ExpiryAlertType.expiringSoon;
+      }
+      return true;
+    }).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -126,6 +143,191 @@ class _AlertsPageState extends State<AlertsPage> {
                 ),
               ),
               const SizedBox(height: AppConstants.spaceLg),
+              SectionHeader(
+                title: 'Expiry Alerts',
+                actionLabel: controller.unreadExpiryAlertCount > 0
+                    ? 'Mark expiry read'
+                    : null,
+                onAction: controller.unreadExpiryAlertCount > 0
+                    ? () => controller.markAllExpiryAlertsRead()
+                    : null,
+              ),
+              const SizedBox(height: AppConstants.spaceSm),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Automatic Expiry Alerts',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        SegmentedButton<bool>(
+                          showSelectedIcon: false,
+                          style: const ButtonStyle(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          segments: const [
+                            ButtonSegment<bool>(
+                              value: true,
+                              label: Text('On'),
+                            ),
+                            ButtonSegment<bool>(
+                              value: false,
+                              label: Text('Off'),
+                            ),
+                          ],
+                          selected: {controller.expiryAlertsEnabled},
+                          onSelectionChanged: (selection) {
+                            controller.setExpiryAlertsEnabled(selection.first);
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Automatically alert for expired and soon-to-expire items',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppConstants.spaceMd),
+                    Text(
+                      'Warn before expiry',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: AppConstants.spaceXs),
+                    Wrap(
+                      spacing: AppConstants.spaceSm,
+                      runSpacing: AppConstants.spaceXs,
+                      children: [
+                        for (final days
+                            in AppConstants.expiryWarningDayOptions)
+                          ChoiceChip(
+                            label: Text('$days days'),
+                            selected: controller.expiryWarningDays == days,
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            onSelected: (_) =>
+                                controller.setExpiryWarningDays(days),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppConstants.spaceSm),
+                    Text(
+                      'Expired: ${expired.length} · Expiring soon: ${expiringSoon.length} · Unread: ${controller.unreadExpiryAlertCount}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: controller.expiryAlertsEnabled
+                            ? AppColors.expired
+                            : theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppConstants.spaceSm),
+              Wrap(
+                spacing: AppConstants.spaceSm,
+                runSpacing: AppConstants.spaceXs,
+                children: [
+                  ChoiceChip(
+                    label: const Text('All'),
+                    selected: _expiryTypeFilter == 'all',
+                    showCheckmark: false,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) =>
+                        setState(() => _expiryTypeFilter = 'all'),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Expired'),
+                    selected: _expiryTypeFilter == 'expired',
+                    showCheckmark: false,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) =>
+                        setState(() => _expiryTypeFilter = 'expired'),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Expiring Soon'),
+                    selected: _expiryTypeFilter == 'expiringSoon',
+                    showCheckmark: false,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) =>
+                        setState(() => _expiryTypeFilter = 'expiringSoon'),
+                  ),
+                  ChoiceChip(
+                    label: const Text('History'),
+                    selected: _showExpiryHistory,
+                    showCheckmark: false,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (selected) =>
+                        setState(() => _showExpiryHistory = selected),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppConstants.spaceMd),
+              if (expiryFeed.isEmpty)
+                AppCard(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.event_available_rounded,
+                        color: AppColors.inStock,
+                      ),
+                      const SizedBox(width: AppConstants.spaceMd),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _showExpiryHistory
+                                  ? 'No expiry alert history yet'
+                                  : 'No active expiry alerts',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Expired and soon-to-expire items within your ${controller.expiryWarningDays}-day alert window appear here automatically.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                ...expiryFeed.map(
+                  (alert) => Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: AppConstants.spaceSm,
+                    ),
+                    child: _buildExpiryAlertCard(context, alert, theme),
+                  ),
+                ),
+                if (_showExpiryHistory &&
+                    controller.expiryAlerts.any((a) => a.isResolved))
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: controller.clearResolvedExpiryAlerts,
+                      child: const Text('Clear resolved expiry'),
+                    ),
+                  ),
+              ],
+              const SizedBox(height: AppConstants.spaceXl),
               AppCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -297,6 +499,28 @@ class _AlertsPageState extends State<AlertsPage> {
                   ),
                   const SizedBox(height: AppConstants.spaceXl),
                 ],
+                if (expiringSoon.isNotEmpty) ...[
+                  SectionHeader(
+                    title: 'Expiring Soon (${expiringSoon.length})',
+                  ),
+                  const SizedBox(height: AppConstants.spaceSm),
+                  ...expiringSoon.map(
+                    (product) => Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: AppConstants.spaceSm,
+                      ),
+                      child: _buildAlertCard(
+                        context,
+                        product,
+                        theme,
+                        subtitle:
+                            '${product.expiryStatusLabel} · ${product.expiryDate == null ? '' : DateFormatter.shortDate(product.expiryDate!)}',
+                        expiringSoon: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppConstants.spaceXl),
+                ],
                 if (lowStock.isNotEmpty) ...[
                   SectionHeader(title: 'Low Stock (${lowStock.length})'),
                   const SizedBox(height: AppConstants.spaceSm),
@@ -338,6 +562,146 @@ class _AlertsPageState extends State<AlertsPage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildExpiryAlertCard(
+    BuildContext context,
+    ExpiryAlert alert,
+    ThemeData theme,
+  ) {
+    final isExpired = alert.type == ExpiryAlertType.expired;
+    final isDark = theme.brightness == Brightness.dark;
+    final accentColor = alert.isResolved
+        ? (isDark ? AppColors.inStockDark : AppColors.inStock)
+        : isExpired
+            ? (isDark ? AppColors.expiredDark : AppColors.expired)
+            : (isDark ? AppColors.lowStockDark : AppColors.lowStock);
+    final bgColor = alert.isResolved
+        ? (isDark ? AppColors.inStockBgDark : AppColors.inStockBg)
+        : isExpired
+            ? (isDark ? AppColors.expiredBgDark : AppColors.expiredBg)
+            : (isDark ? AppColors.lowStockBgDark : AppColors.lowStockBg);
+    final tagLabel = alert.isResolved
+        ? 'Resolved'
+        : (alert.isRead ? alert.type.label : 'New');
+    final product = controller.findById(alert.productId);
+
+    void openDetails() {
+      controller.markExpiryAlertRead(alert.id);
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ProductDetailPage(
+            productId: alert.productId,
+            controller: controller,
+          ),
+        ),
+      );
+    }
+
+    return AppCard(
+      onTap: openDetails,
+      padding: const EdgeInsets.all(AppConstants.spaceMd + 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                ),
+                child: Icon(
+                  alert.isResolved
+                      ? Icons.check_circle_outline_rounded
+                      : isExpired
+                          ? Icons.event_busy_rounded
+                          : Icons.hourglass_top_rounded,
+                  size: 20,
+                  color: accentColor,
+                ),
+              ),
+              const SizedBox(width: AppConstants.spaceMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      alert.productName,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      alert.detail,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Expiry ${DateFormatter.shortDate(alert.expiryDate)} · ${alert.productSku}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppConstants.spaceSm),
+              _AlertTag(
+                label: tagLabel,
+                color: accentColor,
+                backgroundColor: bgColor,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.spaceSm),
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (!alert.isResolved && product != null)
+                TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => AddEditProductPage(
+                        controller: controller,
+                        existingProduct: product,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.edit_calendar_outlined,
+                    size: 18,
+                  ),
+                  label: const Text('Edit Expiry'),
+                ),
+              if (!alert.isRead)
+                TextButton(
+                  onPressed: () => controller.markExpiryAlertRead(alert.id),
+                  child: const Text('Mark read'),
+                ),
+              IconButton(
+                tooltip: 'Dismiss expiry alert',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => controller.dismissExpiryAlert(alert.id),
+                icon: const Icon(Icons.close_rounded, size: 20),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -494,6 +858,7 @@ class _AlertsPageState extends State<AlertsPage> {
     ThemeData theme, {
     required String subtitle,
     bool expired = false,
+    bool expiringSoon = false,
   }) {
     return AppCard(
       onTap: () => Navigator.of(context).push(
@@ -512,7 +877,7 @@ class _AlertsPageState extends State<AlertsPage> {
             decoration: BoxDecoration(
               color: expired
                   ? AppColors.expiredBg
-                  : product.status == StockStatus.outOfStock
+                  : product.status == StockStatus.outOfStock && !expiringSoon
                       ? AppColors.outOfStockBg
                       : AppColors.lowStockBg,
               borderRadius: BorderRadius.circular(AppConstants.radiusMd),
@@ -520,13 +885,15 @@ class _AlertsPageState extends State<AlertsPage> {
             child: Icon(
               expired
                   ? Icons.event_busy_rounded
-                  : product.status == StockStatus.outOfStock
-                      ? Icons.inventory_2_outlined
-                      : Icons.trending_down_rounded,
+                  : expiringSoon
+                      ? Icons.hourglass_top_rounded
+                      : product.status == StockStatus.outOfStock
+                          ? Icons.inventory_2_outlined
+                          : Icons.trending_down_rounded,
               size: 20,
               color: expired
                   ? AppColors.expired
-                  : product.status == StockStatus.outOfStock
+                  : product.status == StockStatus.outOfStock && !expiringSoon
                       ? AppColors.outOfStock
                       : AppColors.lowStock,
             ),
@@ -556,12 +923,35 @@ class _AlertsPageState extends State<AlertsPage> {
             ),
           ),
           const SizedBox(width: AppConstants.spaceSm),
-          StockStatusBadge(
-            status: product.status,
-            compact: true,
-            expired: expired,
-          ),
-          if (!expired) ...[
+          if (expiringSoon)
+            _AlertTag(
+              label: 'Expiring Soon',
+              color: AppColors.lowStock,
+              backgroundColor: AppColors.lowStockBg,
+            )
+          else
+            StockStatusBadge(
+              status: product.status,
+              compact: true,
+              expired: expired,
+            ),
+          if (expiringSoon) ...[
+            const SizedBox(width: AppConstants.spaceXs),
+            IconButton.filledTonal(
+              tooltip: 'Edit expiry date',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => AddEditProductPage(
+                    controller: controller,
+                    existingProduct: product,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (!expired && !expiringSoon) ...[
             const SizedBox(width: AppConstants.spaceXs),
             IconButton.filledTonal(
               tooltip: 'Restock item',
