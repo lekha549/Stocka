@@ -38,7 +38,7 @@ class ProductListTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          ProductImage(product: product, size: 50),
+          ProductImage(product: product, size: 60),
           const SizedBox(width: AppConstants.spaceMd),
           Expanded(
             child: Column(
@@ -54,7 +54,9 @@ class ProductListTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${product.sku} · ${product.category}',
+                  product.location.isNotEmpty
+                      ? '${product.sku} · ${product.location}'
+                      : '${product.sku} · ${product.category}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w500,
@@ -63,21 +65,22 @@ class ProductListTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: AppConstants.spaceSm - 2),
-                Wrap(
-                  spacing: AppConstants.spaceSm,
-                  runSpacing: AppConstants.spaceXs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                Row(
                   children: [
                     StockStatusBadge(
                       status: product.status,
                       compact: true,
                       expired: product.isExpired,
                     ),
-                    Text(
-                      CurrencyFormatter.format(product.unitPrice),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.w700,
+                    const SizedBox(width: AppConstants.spaceSm),
+                    Flexible(
+                      child: Text(
+                        CurrencyFormatter.format(product.unitPrice),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
@@ -88,6 +91,7 @@ class ProductListTile extends StatelessWidget {
           const SizedBox(width: AppConstants.spaceSm),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 '${product.quantity}',
@@ -99,6 +103,7 @@ class ProductListTile extends StatelessWidget {
                 product.unit,
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: AppConstants.spaceXs),

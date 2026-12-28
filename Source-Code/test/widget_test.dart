@@ -6,8 +6,13 @@ import 'package:stocka/app/app.dart';
 import 'package:stocka/app/di/service_locator.dart';
 import 'package:stocka/core/constants/app_constants.dart';
 import 'package:stocka/core/constants/app_strings.dart';
+import 'package:stocka/core/widgets/stock_status_badge.dart';
 import 'package:stocka/core/widgets/stocka_logo_mark.dart';
+import 'package:stocka/features/inventory/domain/entities/product.dart';
 import 'package:stocka/features/inventory/presentation/pages/add_edit_product_page.dart';
+import 'package:stocka/features/inventory/presentation/pages/inventory_page.dart';
+import 'package:stocka/features/inventory/presentation/widgets/inventory_product_card.dart';
+import 'package:stocka/features/inventory/presentation/widgets/product_image.dart';
 
 void main() {
   setUpAll(() {
@@ -435,5 +440,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.selectedCategory, 'All');
     expect(find.text('Canned Food Variety Pack'), findsOneWidget);
+  });
+
+  testWidgets('Inventory view displays photos, names, quantities and stock status',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = await ServiceLocator.createInventoryController();
+    await controller.loadAll();
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: InventoryPage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProductImage), findsWidgets);
+    expect(find.byType(StockStatusBadge), findsWidgets);
+    expect(find.text('Canned Food Variety Pack'), findsOneWidget);
+    expect(find.text('48'), findsOneWidget);
+
+    final inStockChip = find.widgetWithText(FilterChip, 'In Stock');
+    await tester.ensureVisible(inStockChip);
+    await tester.tap(inStockChip);
+    await tester.pumpAndSettle();
+    expect(controller.statusFilter, StockStatus.inStock);
+    expect(
+      find.descendant(
+        of: find.byType(StockStatusBadge),
+        matching: find.text('In Stock'),
+      ),
+      findsWidgets,
+    );
+
+    await tester.tap(find.byTooltip('Grid view'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InventoryProductCard), findsWidgets);
+    expect(find.byType(ProductImage), findsWidgets);
+
+    controller.setStatusFilter(null);
+    controller.setExpiredOnly(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Expired'), findsWidgets);
+    expect(find.text('Thermal Shipping Labels'), findsOneWidget);
   });
 }

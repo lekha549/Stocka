@@ -13,11 +13,15 @@ class ProductImage extends StatelessWidget {
     super.key,
     required this.product,
     this.size = 50,
+    this.width,
+    this.height,
     this.hero = true,
   });
 
   final Product product;
   final double size;
+  final double? width;
+  final double? height;
   final bool hero;
 
   @override
@@ -26,10 +30,12 @@ class ProductImage extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final radius = AppConstants.radiusMd + 2;
     final path = product.imagePath;
+    final w = width ?? size;
+    final h = height ?? size;
 
     Widget iconFallback = Container(
-      width: size,
-      height: size,
+      width: w,
+      height: h,
       color: isDark
           ? theme.colorScheme.primaryContainer
           : AppColors.softBlueWash,
@@ -44,8 +50,8 @@ class ProductImage extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       child: Image.asset(
         CategoryCatalog.imageFor(product.category),
-        width: size,
-        height: size,
+        width: w,
+        height: h,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => iconFallback,
       ),
@@ -61,8 +67,8 @@ class ProductImage extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       child: Image.file(
         File(path),
-        width: size,
-        height: size,
+        width: w,
+        height: h,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => fallback,
       ),

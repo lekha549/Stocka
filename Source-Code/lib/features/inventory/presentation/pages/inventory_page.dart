@@ -11,6 +11,7 @@ import '../../../../core/widgets/theme_mode_button.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
 import '../widgets/category_image_card.dart';
+import '../widgets/inventory_product_card.dart';
 import '../widgets/product_list_tile.dart';
 import '../widgets/stock_adjustment_sheet.dart';
 import 'add_edit_product_page.dart';
@@ -31,6 +32,7 @@ class InventoryPage extends StatefulWidget {
 
 class _InventoryPageState extends State<InventoryPage> {
   late final TextEditingController _searchController;
+  bool _gridView = false;
 
   @override
   void initState() {
@@ -168,6 +170,49 @@ class _InventoryPageState extends State<InventoryPage> {
                             ],
                           ),
                         ),
+                        const SizedBox(height: AppConstants.spaceSm + 2),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Showing ${items.length} of ${controller.products.length} items',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelMedium
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            SegmentedButton<bool>(
+                              showSelectedIcon: false,
+                              style: const ButtonStyle(
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              segments: const [
+                                ButtonSegment<bool>(
+                                  value: false,
+                                  icon: Icon(Icons.view_list_rounded, size: 18),
+                                  tooltip: 'List view',
+                                ),
+                                ButtonSegment<bool>(
+                                  value: true,
+                                  icon: Icon(Icons.grid_view_rounded, size: 18),
+                                  tooltip: 'Grid view',
+                                ),
+                              ],
+                              selected: {_gridView},
+                              onSelectionChanged: (selection) {
+                                setState(() => _gridView = selection.first);
+                              },
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -187,16 +232,40 @@ class _InventoryPageState extends State<InventoryPage> {
                       onAction: hasActiveFilters ? null : _openAddProduct,
                     ),
                   )
+                else if (_gridView)
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(pad, AppConstants.spaceSm, pad, 104),
+                    sliver: SliverGrid.builder(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: constraints.maxWidth >= 1100
+                            ? 4
+                            : constraints.maxWidth >= 760
+                                ? 3
+                                : 2,
+                        mainAxisSpacing: AppConstants.spaceSm + 2,
+                        crossAxisSpacing: AppConstants.spaceSm + 2,
+                        mainAxisExtent: 196,
+                      ),
+                      itemCount: items.length,
+                      itemBuilder: (context, index) => AnimatedEntrance(
+                        delayMs: (index * 35).clamp(0, 260),
+                        child: InventoryProductCard(
+                          product: items[index],
+                          onTap: () => _openDetail(items[index]),
+                        ),
+                      ),
+                    ),
+                  )
                 else if (useTwoColumns)
                   SliverPadding(
-                    padding: EdgeInsets.fromLTRB(pad, 0, pad, 104),
+                    padding: EdgeInsets.fromLTRB(pad, AppConstants.spaceSm, pad, 104),
                     sliver: SliverGrid.builder(
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 2,
                         mainAxisSpacing: AppConstants.spaceMd,
                         crossAxisSpacing: AppConstants.spaceMd,
-                        mainAxisExtent: 128,
+                        mainAxisExtent: 136,
                       ),
                       itemCount: items.length,
                       itemBuilder: (context, index) => AnimatedEntrance(
@@ -207,7 +276,12 @@ class _InventoryPageState extends State<InventoryPage> {
                   )
                 else
                   SliverPadding(
-                    padding: EdgeInsets.fromLTRB(pad, 0, pad, 104),
+                    padding: EdgeInsets.fromLTRB(
+                      pad,
+                      AppConstants.spaceSm,
+                      pad,
+                      104,
+                    ),
                     sliver: SliverList.separated(
                       itemCount: items.length,
                       separatorBuilder: (_, _) =>
@@ -235,17 +309,21 @@ class _InventoryPageState extends State<InventoryPage> {
     return counts;
   }
 
+  void _openDetail(Product product) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProductDetailPage(
+          productId: product.id,
+          controller: widget.controller,
+        ),
+      ),
+    );
+  }
+
   Widget _buildTile(Product product) {
     return ProductListTile(
       product: product,
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => ProductDetailPage(
-            productId: product.id,
-            controller: widget.controller,
-          ),
-        ),
-      ),
+      onTap: () => _openDetail(product),
       onQuickAdjust: () async {
         final updated = await StockAdjustmentSheet.show(
           context: context,
