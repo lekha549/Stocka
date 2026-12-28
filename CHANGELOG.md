@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [1115674] - 2026-12-28 17:54:05 IST
+
+- **Progression**: `7b890a8` --> `cc53815` --> `1115674`
+- **Old Commit Hash**: `7b890a8` (changelog commit: `cc53815`)
+- **New Commit Hash**: `1115674`
+- **Timestamp (IST)**: `2026-12-28 17:54:05 IST`
+- **Commit Message**: `feat(categories): add image-based categories for food, water, medicine, first aid, clothing, equipment and others`
+
+### Progression Summary
+Added seven image-based categories (Food, Water, Medicine, First Aid, Clothing, Equipment and Others) with seven bundled category illustrations in assets/images/categories/ and a CategoryCatalog metadata/legacy-normalization helper.
+Created CategoryImageCard and CategoryImageRail widgets, integrated a Browse Categories rail on Home and Browse by Category filtering on Inventory, and replaced the Add Item dropdown with a tappable image category grid.
+Updated product thumbnails/icons to use category imagery and icons, refreshed demo seed items across the new categories while preserving KPI counts, and registered the category asset directory in pubspec.yaml.
+Verified flutter analyze (0 issues) and flutter test (16/16 passed), including new domain and category-filter widget tests.
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__17-10-11.log (1,051 bytes) is the newest log file, updated through 17:46:12 IST.
+It records typing Prompt 9 requesting image-based categories for food, water, medicine, first aid, clothing, equipment and others, followed by a draft of Prompt 10 (view inventory with photos, names, quantities and stock status).
+The typed Prompt 9 request matches the committed seven image-based categories, category image cards/rails and image-based category picker.
+All Dart code, the GDI+ generated category image assets and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [7b890a8] - 2026-12-28 17:39:30 IST
 
 - **Progression**: `ed8b648` --> `2513467` --> `7b890a8`
