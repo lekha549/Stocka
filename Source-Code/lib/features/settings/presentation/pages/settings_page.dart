@@ -11,6 +11,7 @@ import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../inventory/presentation/controllers/inventory_controller.dart';
+import '../../../inventory/presentation/pages/notifications_page.dart';
 import '../../../splash/presentation/pages/splash_page.dart';
 
 /// Preferences, blue-white theme mode switcher, local storage controls, and brand artwork.
@@ -150,6 +151,33 @@ class SettingsPage extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppConstants.spaceXl),
+            AnimatedEntrance(
+              delayMs: 120,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SectionHeader(title: 'Notifications'),
+                  const SizedBox(height: AppConstants.spaceSm),
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: Icon(
+                        Icons.notifications_active_outlined,
+                        color: theme.colorScheme.primary,
+                      ),
+                      title: const Text('Notification Center'),
+                      subtitle: const Text(
+                        'Stocka updates and expiry reminders',
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () =>
+                          NotificationsPage.open(context, controller),
                     ),
                   ),
                 ],

@@ -19,6 +19,7 @@ import '../../domain/entities/product.dart';
 import '../../domain/entities/stock_movement.dart';
 import '../controllers/inventory_controller.dart';
 import '../widgets/category_image_card.dart';
+import '../widgets/notifications_bell_button.dart';
 import '../widgets/stock_adjustment_sheet.dart';
 import '../widgets/stock_item_picker_sheet.dart';
 import '../widgets/stock_movement_tile.dart';
@@ -162,6 +163,7 @@ class DashboardPage extends StatelessWidget {
           ],
         ),
         actions: [
+          NotificationsBellButton(controller: controller),
           if (onNavigateToAlerts != null)
             ListenableBuilder(
               listenable: controller,

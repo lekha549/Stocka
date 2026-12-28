@@ -11,6 +11,7 @@ import '../../../../core/widgets/theme_mode_button.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/stock_movement.dart';
 import '../controllers/inventory_controller.dart';
+import '../widgets/notifications_bell_button.dart';
 import '../widgets/product_image.dart';
 import '../widgets/stock_adjustment_sheet.dart';
 import '../widgets/stock_item_picker_sheet.dart';
@@ -117,6 +118,7 @@ class _StockManagementPageState extends State<StockManagementPage> {
             appBar: AppBar(
               title: const Text('Stock Management'),
               actions: [
+                NotificationsBellButton(controller: controller),
                 ThemeModeButton(
                   themeMode: controller.themeMode,
                   onToggle: controller.toggleThemeMode,

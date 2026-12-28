@@ -16,8 +16,10 @@ import '../../domain/entities/product.dart';
 import '../../domain/entities/stock_alert.dart';
 import '../../domain/entities/stock_movement.dart';
 import '../controllers/inventory_controller.dart';
+import '../widgets/notifications_bell_button.dart';
 import '../widgets/stock_adjustment_sheet.dart';
 import 'add_edit_product_page.dart';
+import 'notifications_page.dart';
 import 'product_detail_page.dart';
 
 class AlertsPage extends StatefulWidget {
@@ -83,6 +85,7 @@ class _AlertsPageState extends State<AlertsPage> {
       appBar: AppBar(
         title: const Text('Alerts'),
         actions: [
+          NotificationsBellButton(controller: controller),
           ThemeModeButton(
             themeMode: controller.themeMode,
             onToggle: controller.toggleThemeMode,
@@ -139,6 +142,53 @@ class _AlertsPageState extends State<AlertsPage> {
                         color: AppColors.outOfStock,
                       ),
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppConstants.spaceLg),
+              AppCard(
+                padding: const EdgeInsets.all(AppConstants.spaceMd),
+                onTap: () => NotificationsPage.open(context, controller),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.notifications_active_outlined,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: AppConstants.spaceMd),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Notifications',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Stocka updates and expiry reminders',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (controller.unreadNotificationCount > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          right: AppConstants.spaceXs,
+                        ),
+                        child: Text(
+                          '${controller.unreadNotificationCount} new',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    const Icon(Icons.chevron_right_rounded),
                   ],
                 ),
               ),

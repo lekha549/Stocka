@@ -162,11 +162,14 @@ class ProductDetailPage extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Text(
-                              'Stock Summary',
-                              style: theme.textTheme.titleMedium,
+                            Expanded(
+                              child: Text(
+                                'Stock Summary',
+                                style: theme.textTheme.titleMedium,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: AppConstants.spaceSm),
                             StockStatusBadge(
                               status: product.status,
                               expired: product.isExpired,

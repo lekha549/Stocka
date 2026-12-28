@@ -6,10 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/category_catalog.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/utils/date_formatter.dart';
 import '../../domain/entities/expiry_alert.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/stock_alert.dart';
 import '../../domain/entities/stock_movement.dart';
+import '../../domain/entities/stocka_notification.dart';
 import '../../domain/repositories/inventory_repository.dart';
 import '../../domain/usecases/adjust_stock.dart';
 import '../../domain/usecases/delete_product.dart';
@@ -37,6 +39,16 @@ class InventoryController extends ChangeNotifier {
         _prefs.getBool(AppConstants.expiryAlertsEnabledKey) ?? true;
     _expiryWarningDays = _prefs.getInt(AppConstants.expiryWarningDaysKey) ??
         AppConstants.expiryWarningDays;
+    _stockaUpdatesEnabled = _prefs.getBool(
+          AppConstants.stockaUpdateNotificationsEnabledKey,
+        ) ??
+        true;
+    _expiryRemindersEnabled =
+        _prefs.getBool(AppConstants.expiryRemindersEnabledKey) ?? true;
+    _expiryReminderLeadDays = _prefs.getInt(
+          AppConstants.expiryReminderLeadDaysKey,
+        ) ??
+        AppConstants.expiryReminderLeadDays;
   }
 
   final InventoryRepository _repository;
@@ -70,6 +82,14 @@ class InventoryController extends ChangeNotifier {
   bool _expiryAlertsEnabled = true;
   int _expiryWarningDays = AppConstants.expiryWarningDays;
   ExpiryAlert? _pendingExpiryAlertNotice;
+  List<StockaNotification> _notifications = [];
+  bool _notificationsLoaded = false;
+  Set<String> _seenReminderKeys = {};
+  bool _seenReminderKeysLoaded = false;
+  bool _stockaUpdatesEnabled = true;
+  bool _expiryRemindersEnabled = true;
+  int _expiryReminderLeadDays = AppConstants.expiryReminderLeadDays;
+  int _notificationSeq = 0;
 
   List<Product> get products => List.unmodifiable(_products);
   List<StockMovement> get movements => List.unmodifiable(_movements);
@@ -83,6 +103,43 @@ class InventoryController extends ChangeNotifier {
   MovementType? get movementFilter => _movementFilter;
   String get movementSearchQuery => _movementSearchQuery;
   ThemeMode get themeMode => _themeMode;
+
+  List<StockaNotification> get notifications =>
+      List.unmodifiable(_notifications);
+
+  List<StockaNotification> get stockaUpdateNotifications => _notifications
+      .where(
+        (n) => n.category == StockaNotificationCategory.stockaUpdate,
+      )
+      .toList(growable: false);
+
+  List<StockaNotification> get expiryReminderNotifications => _notifications
+      .where(
+        (n) => n.category == StockaNotificationCategory.expiryReminder,
+      )
+      .toList(growable: false);
+
+  int get unreadNotificationCount =>
+      _notifications.where((n) => !n.isRead).length;
+
+  int get unreadStockaUpdateCount => _notifications
+      .where(
+        (n) =>
+            n.category == StockaNotificationCategory.stockaUpdate && !n.isRead,
+      )
+      .length;
+
+  int get unreadExpiryReminderCount => _notifications
+      .where(
+        (n) =>
+            n.category == StockaNotificationCategory.expiryReminder &&
+            !n.isRead,
+      )
+      .length;
+
+  bool get stockaUpdatesNotificationsEnabled => _stockaUpdatesEnabled;
+  bool get expiryRemindersEnabled => _expiryRemindersEnabled;
+  int get expiryReminderLeadDays => _expiryReminderLeadDays;
 
   InventorySummary get summary => _getSummary(
         _products,
@@ -317,6 +374,23 @@ class InventoryController extends ChangeNotifier {
         changedProductId: changedProductId,
         before: before,
       );
+      _loadNotificationsOnce();
+      _loadSeenReminderKeysOnce();
+      var notificationsDirty = false;
+      if (_stockaUpdatesEnabled &&
+          changedProductId != null &&
+          _pendingAlertNotice != null) {
+        final lowStock = _pendingAlertNotice!;
+        _insertNotification(
+          type: StockaNotificationType.lowStock,
+          title: lowStock.headline,
+          body: '${lowStock.productName} · ${lowStock.detail}',
+          productId: lowStock.productId,
+        );
+        notificationsDirty = true;
+      }
+      if (_syncExpiryRemindersInMemory()) notificationsDirty = true;
+      if (notificationsDirty) await _persistNotifications();
     } catch (e) {
       _errorMessage = 'Failed to load inventory: $e';
     } finally {
@@ -407,6 +481,7 @@ class InventoryController extends ChangeNotifier {
       final before = findById(product.id);
       final saved = await _saveProduct(product);
       await _loadAllInternal(changedProductId: saved.id, before: before);
+      await _recordProductSavedNotification(before, saved);
       return saved;
     } on Failure catch (f) {
       _errorMessage = f.message;
@@ -421,8 +496,20 @@ class InventoryController extends ChangeNotifier {
 
   Future<bool> deleteProduct(String productId) async {
     try {
+      final deleted = findById(productId);
       await _deleteProduct(productId);
       await _loadAllInternal();
+      if (_stockaUpdatesEnabled && deleted != null) {
+        _loadNotificationsOnce();
+        _insertNotification(
+          type: StockaNotificationType.productDeleted,
+          title: 'Item deleted',
+          body: '${deleted.name} (${deleted.sku}) removed from inventory',
+          productId: deleted.id,
+        );
+        await _persistNotifications();
+        notifyListeners();
+      }
       return true;
     } catch (e) {
       _errorMessage = 'Could not delete product: $e';
@@ -448,6 +535,31 @@ class InventoryController extends ChangeNotifier {
         reason: reason,
       );
       await _loadAllInternal(changedProductId: productId, before: before);
+      if (_stockaUpdatesEnabled) {
+        _loadNotificationsOnce();
+        final after = findById(productId);
+        final name = after?.name ?? before?.name ?? productId;
+        final unit = after?.unit ?? before?.unit ?? '';
+        final signedAmount =
+            type == MovementType.stockIn ? '+$amount' : '-$amount';
+        final balance = after != null
+            ? ' · Balance: ${after.quantity} $unit'
+            : '';
+        final trimmedReason = reason.trim();
+        final reasonText =
+            trimmedReason.isEmpty ? '' : ' · $trimmedReason';
+        final isIn = type == MovementType.stockIn;
+        _insertNotification(
+          type: isIn
+              ? StockaNotificationType.stockIn
+              : StockaNotificationType.stockOut,
+          title: isIn ? 'Stock In recorded' : 'Stock Out recorded',
+          body: '$name: $signedAmount $unit$reasonText$balance',
+          productId: productId,
+        );
+        await _persistNotifications();
+        notifyListeners();
+      }
       return null;
     } on Failure catch (f) {
       return f.message;
@@ -573,6 +685,24 @@ class InventoryController extends ChangeNotifier {
     await _prefs.setInt(
       AppConstants.expiryWarningDaysKey,
       AppConstants.expiryWarningDays,
+    );
+    _notifications = [];
+    _notificationsLoaded = true;
+    _seenReminderKeys = {};
+    _seenReminderKeysLoaded = true;
+    _stockaUpdatesEnabled = true;
+    _expiryRemindersEnabled = true;
+    _expiryReminderLeadDays = AppConstants.expiryReminderLeadDays;
+    await _prefs.remove(AppConstants.stockaNotificationsStorageKey);
+    await _prefs.remove(AppConstants.seenReminderKeysStorageKey);
+    await _prefs.setBool(
+      AppConstants.stockaUpdateNotificationsEnabledKey,
+      true,
+    );
+    await _prefs.setBool(AppConstants.expiryRemindersEnabledKey, true);
+    await _prefs.setInt(
+      AppConstants.expiryReminderLeadDaysKey,
+      AppConstants.expiryReminderLeadDays,
     );
     await _repository.resetDemoData();
     clearInventoryFilters();
@@ -959,6 +1089,309 @@ class InventoryController extends ChangeNotifier {
     if (dirty) {
       await _persistExpiryAlerts();
     }
+  }
+
+  Future<void> addStockaNotification({
+    required StockaNotificationType type,
+    required String title,
+    required String body,
+    String? productId,
+    String? dedupeKey,
+  }) async {
+    _loadNotificationsOnce();
+    _insertNotification(
+      type: type,
+      title: title,
+      body: body,
+      productId: productId,
+      dedupeKey: dedupeKey,
+    );
+    await _persistNotifications();
+    notifyListeners();
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    _loadNotificationsOnce();
+    final index = _notifications.indexWhere((n) => n.id == id);
+    if (index < 0 || _notifications[index].isRead) return;
+    _notifications[index] = _notifications[index].copyWith(isRead: true);
+    await _persistNotifications();
+    notifyListeners();
+  }
+
+  Future<void> markAllNotificationsRead({
+    StockaNotificationCategory? category,
+  }) async {
+    _loadNotificationsOnce();
+    var changed = false;
+    for (var i = 0; i < _notifications.length; i++) {
+      final n = _notifications[i];
+      if (n.isRead) continue;
+      if (category != null && n.category != category) continue;
+      _notifications[i] = n.copyWith(isRead: true);
+      changed = true;
+    }
+    if (!changed) return;
+    await _persistNotifications();
+    notifyListeners();
+  }
+
+  Future<void> dismissNotification(String id) async {
+    _loadNotificationsOnce();
+    final beforeCount = _notifications.length;
+    _notifications.removeWhere((n) => n.id == id);
+    if (_notifications.length == beforeCount) return;
+    await _persistNotifications();
+    notifyListeners();
+  }
+
+  Future<void> clearReadNotifications() async {
+    _loadNotificationsOnce();
+    final beforeCount = _notifications.length;
+    _notifications.removeWhere((n) => n.isRead);
+    if (_notifications.length == beforeCount) return;
+    await _persistNotifications();
+    notifyListeners();
+  }
+
+  Future<void> clearAllNotifications({
+    StockaNotificationCategory? category,
+  }) async {
+    _loadNotificationsOnce();
+    final beforeCount = _notifications.length;
+    if (category == null) {
+      _notifications = [];
+    } else {
+      _notifications.removeWhere((n) => n.category == category);
+    }
+    if (_notifications.length == beforeCount) return;
+    await _persistNotifications();
+    notifyListeners();
+  }
+
+  Future<void> setStockaUpdatesNotificationsEnabled(bool enabled) async {
+    if (_stockaUpdatesEnabled == enabled) return;
+    _stockaUpdatesEnabled = enabled;
+    await _prefs.setBool(
+      AppConstants.stockaUpdateNotificationsEnabledKey,
+      enabled,
+    );
+    notifyListeners();
+  }
+
+  Future<void> setExpiryRemindersEnabled(bool enabled) async {
+    if (_expiryRemindersEnabled == enabled) return;
+    _expiryRemindersEnabled = enabled;
+    await _prefs.setBool(AppConstants.expiryRemindersEnabledKey, enabled);
+    _loadNotificationsOnce();
+    _loadSeenReminderKeysOnce();
+    if (_expiryRemindersEnabled && _syncExpiryRemindersInMemory()) {
+      await _persistNotifications();
+    }
+    notifyListeners();
+  }
+
+  Future<void> setExpiryReminderLeadDays(int days) async {
+    if (days <= 0 || _expiryReminderLeadDays == days) return;
+    _expiryReminderLeadDays = days;
+    await _prefs.setInt(AppConstants.expiryReminderLeadDaysKey, days);
+    _loadNotificationsOnce();
+    _loadSeenReminderKeysOnce();
+    if (_expiryRemindersEnabled && _syncExpiryRemindersInMemory()) {
+      await _persistNotifications();
+    }
+    notifyListeners();
+  }
+
+  Future<int> refreshExpiryReminders() async {
+    _loadNotificationsOnce();
+    _loadSeenReminderKeysOnce();
+    final beforeCount = _notifications.length;
+    _syncExpiryRemindersInMemory();
+    final added = _notifications.length - beforeCount;
+    if (added > 0) {
+      await _persistNotifications();
+      notifyListeners();
+    }
+    return added;
+  }
+
+  void _loadNotificationsOnce() {
+    if (_notificationsLoaded) return;
+    _notificationsLoaded = true;
+    final raw = _prefs.getString(AppConstants.stockaNotificationsStorageKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      _notifications = decoded
+          .map(
+            (e) => StockaNotification.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList();
+    } catch (_) {
+      _notifications = [];
+    }
+  }
+
+  void _loadSeenReminderKeysOnce() {
+    if (_seenReminderKeysLoaded) return;
+    _seenReminderKeysLoaded = true;
+    _seenReminderKeys = (_prefs.getStringList(
+              AppConstants.seenReminderKeysStorageKey,
+            ) ??
+            const [])
+        .toSet();
+  }
+
+  Future<void> _persistNotifications() async {
+    if (_notifications.length > AppConstants.maxStoredNotifications) {
+      _notifications.removeRange(
+        AppConstants.maxStoredNotifications,
+        _notifications.length,
+      );
+    }
+    await _prefs.setString(
+      AppConstants.stockaNotificationsStorageKey,
+      jsonEncode(_notifications.map((n) => n.toJson()).toList()),
+    );
+    final keys = _seenReminderKeys.toList();
+    final cappedKeys = keys.length > AppConstants.maxStoredNotifications * 2
+        ? keys.sublist(keys.length - AppConstants.maxStoredNotifications * 2)
+        : keys;
+    await _prefs.setStringList(
+      AppConstants.seenReminderKeysStorageKey,
+      cappedKeys,
+    );
+  }
+
+  void _insertNotification({
+    required StockaNotificationType type,
+    required String title,
+    required String body,
+    String? productId,
+    String? dedupeKey,
+  }) {
+    _notificationSeq++;
+    _notifications.insert(
+      0,
+      StockaNotification(
+        id: 'ntf-${DateTime.now().microsecondsSinceEpoch}-$_notificationSeq',
+        type: type,
+        title: title,
+        body: body,
+        createdAt: DateTime.now(),
+        productId: productId,
+        dedupeKey: dedupeKey,
+      ),
+    );
+  }
+
+  bool _syncExpiryRemindersInMemory() {
+    if (!_expiryRemindersEnabled) return false;
+    var dirty = false;
+    for (final product in _products) {
+      final expiry = product.expiryDate;
+      if (expiry == null) continue;
+      final days = product.daysUntilExpiry ?? 0;
+      final StockaNotificationType type;
+      final String stage;
+      final String title;
+      final String body;
+      final dayWord = days.abs() == 1 ? 'day' : 'days';
+      if (days < 0) {
+        type = StockaNotificationType.itemExpired;
+        stage = 'expired';
+        title = 'Expired item reminder';
+        body =
+            '${product.name} expired ${-days} $dayWord ago · ${product.quantity} ${product.unit} on hand';
+      } else if (days == 0) {
+        type = StockaNotificationType.expiresToday;
+        stage = 'today';
+        title = 'Expires today reminder';
+        body =
+            '${product.name} expires today · ${product.quantity} ${product.unit} on hand';
+      } else if (days <= _expiryReminderLeadDays) {
+        type = StockaNotificationType.expiryReminder;
+        stage = 'soon';
+        title = 'Expiry reminder';
+        body =
+            '${product.name} expires in $days $dayWord · ${product.quantity} ${product.unit} on hand';
+      } else {
+        continue;
+      }
+      final dateKey = '${expiry.year}-${expiry.month}-${expiry.day}';
+      final dedupeKey = 'reminder:${product.id}:$stage:$dateKey';
+      if (_seenReminderKeys.contains(dedupeKey)) continue;
+      _seenReminderKeys.add(dedupeKey);
+      _insertNotification(
+        type: type,
+        title: title,
+        body: body,
+        productId: product.id,
+        dedupeKey: dedupeKey,
+      );
+      dirty = true;
+    }
+    return dirty;
+  }
+
+  Future<void> _recordProductSavedNotification(
+    Product? before,
+    Product saved,
+  ) async {
+    if (!_stockaUpdatesEnabled) return;
+    _loadNotificationsOnce();
+    if (before == null) {
+      _insertNotification(
+        type: StockaNotificationType.productAdded,
+        title: 'New item added',
+        body:
+            '${saved.name} (${saved.sku}) added with ${saved.quantity} ${saved.unit} on hand',
+        productId: saved.id,
+      );
+    } else {
+      final changes = <String>[];
+      if (before.name != saved.name) {
+        changes.add('name changed to ${saved.name}');
+      }
+      if (before.quantity != saved.quantity) {
+        changes.add('quantity ${before.quantity} -> ${saved.quantity} ${saved.unit}');
+      }
+      if (before.sku != saved.sku) {
+        changes.add('SKU changed to ${saved.sku}');
+      }
+      if (before.category != saved.category) {
+        changes.add('category changed to ${saved.category}');
+      }
+      if (before.unitPrice != saved.unitPrice) {
+        changes.add('price updated');
+      }
+      if (before.reorderLevel != saved.reorderLevel) {
+        changes.add('reorder level set to ${saved.reorderLevel}');
+      }
+      if (before.location != saved.location) {
+        changes.add('location updated');
+      }
+      if (before.expiryDate != saved.expiryDate) {
+        changes.add(
+          saved.expiryDate == null
+              ? 'expiry date removed'
+              : 'expiry date changed to ${DateFormatter.shortDate(saved.expiryDate!)}',
+        );
+      }
+      final summary =
+          changes.isEmpty ? 'details reviewed' : changes.join(', ');
+      _insertNotification(
+        type: StockaNotificationType.productUpdated,
+        title: 'Item updated',
+        body: '${saved.name}: $summary',
+        productId: saved.id,
+      );
+    }
+    await _persistNotifications();
+    notifyListeners();
   }
 
   ThemeMode _loadThemeMode() {

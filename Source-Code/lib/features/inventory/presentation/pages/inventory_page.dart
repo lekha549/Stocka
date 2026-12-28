@@ -14,6 +14,7 @@ import '../widgets/category_image_card.dart';
 import '../widgets/delete_product_dialog.dart';
 import '../widgets/inventory_filter_sheet.dart';
 import '../widgets/inventory_product_card.dart';
+import '../widgets/notifications_bell_button.dart';
 import '../widgets/product_list_tile.dart';
 import '../widgets/stock_adjustment_sheet.dart';
 import 'add_edit_product_page.dart';
@@ -99,6 +100,7 @@ class _InventoryPageState extends State<InventoryPage> {
               onPressed: _resetFilters,
               child: const Text('Reset'),
             ),
+          NotificationsBellButton(controller: controller),
           IconButton(
             tooltip: 'Stock management',
             icon: const Icon(Icons.swap_vert_rounded),

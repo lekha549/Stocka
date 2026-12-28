@@ -11,9 +11,11 @@ import 'package:stocka/core/widgets/stock_status_badge.dart';
 import 'package:stocka/core/widgets/stocka_logo_mark.dart';
 import 'package:stocka/features/inventory/domain/entities/product.dart';
 import 'package:stocka/features/inventory/domain/entities/stock_movement.dart';
+import 'package:stocka/features/inventory/domain/entities/stocka_notification.dart';
 import 'package:stocka/features/inventory/presentation/pages/add_edit_product_page.dart';
 import 'package:stocka/features/inventory/presentation/pages/alerts_page.dart';
 import 'package:stocka/features/inventory/presentation/pages/inventory_page.dart';
+import 'package:stocka/features/inventory/presentation/pages/notifications_page.dart';
 import 'package:stocka/features/inventory/presentation/pages/product_detail_page.dart';
 import 'package:stocka/features/inventory/presentation/pages/stock_management_page.dart';
 import 'package:stocka/features/inventory/presentation/widgets/stock_item_picker_sheet.dart';
@@ -1550,5 +1552,307 @@ void main() {
     );
     expect(controller.activeExpiredAlertCount, 3);
     expect(controller.activeExpiringSoonAlertCount, 2);
+  });
+
+  testWidgets(
+      'Notifications page filters Stocka updates and reminders and manages preferences and read state',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = await ServiceLocator.createInventoryController();
+    await controller.loadAll();
+    await controller.adjustStock(
+      productId: 'prd-003',
+      type: MovementType.stockIn,
+      amount: 5,
+      reason: 'Audit top-up',
+    );
+    expect(controller.notifications.length, 4);
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: NotificationsPage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(AppBar, 'Notifications'), findsOneWidget);
+    expect(find.text('Notification Center'), findsOneWidget);
+
+    final updatesSwitch =
+        find.widgetWithText(SwitchListTile, 'Stocka Updates');
+    await scrollCenter(tester, updatesSwitch);
+    await tester.tap(updatesSwitch);
+    await tester.pumpAndSettle();
+    expect(controller.stockaUpdatesNotificationsEnabled, isFalse);
+    await tester.tap(updatesSwitch);
+    await tester.pumpAndSettle();
+    expect(controller.stockaUpdatesNotificationsEnabled, isTrue);
+
+    final remindersSwitch =
+        find.widgetWithText(SwitchListTile, 'Expiry Reminders');
+    await scrollCenter(tester, remindersSwitch);
+    await tester.tap(remindersSwitch);
+    await tester.pumpAndSettle();
+    expect(controller.expiryRemindersEnabled, isFalse);
+    await tester.tap(remindersSwitch);
+    await tester.pumpAndSettle();
+    expect(controller.expiryRemindersEnabled, isTrue);
+
+    await scrollCenter(tester, find.text('3 days'));
+    await tester.tap(find.text('3 days'));
+    await tester.pumpAndSettle();
+    expect(controller.expiryReminderLeadDays, 3);
+
+    await scrollCenter(tester, find.text('14 days'));
+    await tester.tap(find.text('14 days'));
+    await tester.pumpAndSettle();
+    expect(controller.expiryReminderLeadDays, 14);
+
+    await scrollCenter(tester, find.text('Check reminders now'));
+    await tester.tap(find.text('Check reminders now'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Expiry reminders checked · no new reminders'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    Finder segment(String label) => find.descendant(
+          of: find.byType(SegmentedButton<String>),
+          matching: find.text(label),
+        );
+
+    final remindersSeg = segment('Reminders');
+    await scrollCenter(tester, remindersSeg);
+    await tester.tap(remindersSeg);
+    await tester.pumpAndSettle();
+    expect(find.text('Stock In recorded'), findsNothing);
+    await scrollCenter(tester, find.text('Expiry reminder'));
+    expect(find.text('Expiry reminder'), findsOneWidget);
+
+    final updatesSeg = segment('Updates');
+    await scrollCenter(tester, updatesSeg);
+    await tester.tap(updatesSeg);
+    await tester.pumpAndSettle();
+    await scrollCenter(tester, find.text('Stock In recorded'));
+    expect(find.text('Stock In recorded'), findsOneWidget);
+
+    final markReadBtn = find.text('Mark read');
+    await scrollCenter(tester, markReadBtn);
+    await tester.tap(markReadBtn);
+    await tester.pumpAndSettle();
+    expect(controller.unreadStockaUpdateCount, 0);
+    expect(controller.unreadNotificationCount, 3);
+
+    final unreadChip = find.text('Unread only');
+    await scrollCenter(tester, unreadChip);
+    await tester.tap(unreadChip);
+    await tester.pumpAndSettle();
+    expect(find.text('Stock In recorded'), findsNothing);
+    expect(find.text('No unread notifications'), findsOneWidget);
+
+    await scrollCenter(tester, unreadChip);
+    await tester.tap(unreadChip);
+    await tester.pumpAndSettle();
+    await scrollCenter(tester, find.text('Stock In recorded'));
+    expect(find.text('Stock In recorded'), findsOneWidget);
+
+    final allSeg = segment('All');
+    await scrollCenter(tester, allSeg);
+    await tester.tap(allSeg);
+    await tester.pumpAndSettle();
+
+    final markAllBtn = find.text('Mark all read');
+    await scrollCenter(tester, markAllBtn);
+    await tester.tap(markAllBtn);
+    await tester.pumpAndSettle();
+    expect(controller.unreadNotificationCount, 0);
+
+    final firstDismiss = find.byTooltip('Dismiss notification').first;
+    await scrollCenter(tester, firstDismiss);
+    await tester.tap(find.byTooltip('Dismiss notification').first);
+    await tester.pumpAndSettle();
+    expect(controller.notifications.length, 3);
+
+    final clearAllBtn = find.text('Clear all');
+    await scrollCenter(tester, clearAllBtn);
+    await tester.tap(clearAllBtn);
+    await tester.pumpAndSettle();
+    expect(controller.notifications, isEmpty);
+    expect(find.text('No notifications yet'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Notification cards deep-link to AddEditProductPage for reminders and ProductDetailPage for updates',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = await ServiceLocator.createInventoryController();
+    await controller.loadAll();
+    await controller.adjustStock(
+      productId: 'prd-003',
+      type: MovementType.stockIn,
+      amount: 5,
+    );
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: NotificationsPage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    final remindersSeg = find.descendant(
+      of: find.byType(SegmentedButton<String>),
+      matching: find.text('Reminders'),
+    );
+    await scrollCenter(tester, remindersSeg);
+    await tester.tap(remindersSeg);
+    await tester.pumpAndSettle();
+
+    final unreadBeforeReminderTap = controller.unreadNotificationCount;
+    final reviewBtns = find.widgetWithText(TextButton, 'Review Expiry');
+    await scrollCenter(tester, reviewBtns.first);
+    await tester.tap(find.widgetWithText(TextButton, 'Review Expiry').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(AddEditProductPage), findsOneWidget);
+    expect(controller.unreadNotificationCount, unreadBeforeReminderTap - 1);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsPage), findsOneWidget);
+
+    final updatesSeg = find.descendant(
+      of: find.byType(SegmentedButton<String>),
+      matching: find.text('Updates'),
+    );
+    await scrollCenter(tester, updatesSeg);
+    await tester.tap(updatesSeg);
+    await tester.pumpAndSettle();
+
+    final viewBtns = find.widgetWithText(TextButton, 'View Item');
+    await scrollCenter(tester, viewBtns.first);
+    await tester.tap(find.widgetWithText(TextButton, 'View Item').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductDetailPage), findsOneWidget);
+    expect(controller.unreadStockaUpdateCount, 0);
+  });
+
+  testWidgets(
+      'Shell bells, Stock Management Stock In flow, Alerts banner and Profile link open Notification Center',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      AppConstants.rememberMeKey: true,
+      AppConstants.activeUserEmailKey: 'alex@stocka.app',
+      AppConstants.rememberedEmailKey: 'alex@stocka.app',
+    });
+    final controller = await ServiceLocator.createInventoryController();
+    final authController = await ServiceLocator.createAuthController();
+    await controller.loadAll();
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      StockaApp(
+        controller: controller,
+        authController: authController,
+        showSplash: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Open notifications'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open notifications'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsPage), findsOneWidget);
+    expect(find.text('Notification Center'), findsOneWidget);
+    expect(find.byTooltip('Open alerts'), findsNothing);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Inventory Overview'), findsOneWidget);
+    expect(find.byTooltip('Open alerts'), findsOneWidget);
+
+    await tester.tap(find.text('Inventory'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InventoryPage), findsOneWidget);
+    expect(find.byTooltip('Open notifications'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Stock management'));
+    await tester.pumpAndSettle();
+    expect(find.byType(StockManagementPage), findsOneWidget);
+    expect(find.byTooltip('Open notifications'), findsOneWidget);
+
+    final stockInQuickBtn =
+        find.byTooltip('Stock In: Canned Food Variety Pack');
+    await tester.ensureVisible(stockInQuickBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(stockInQuickBtn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('+5'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Purchase order'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirm Stock In'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    expect(controller.stockaUpdateNotifications.length, 1);
+    expect(
+      controller.stockaUpdateNotifications.first.type,
+      StockaNotificationType.stockIn,
+    );
+
+    await tester.tap(find.byTooltip('Open notifications'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsPage), findsOneWidget);
+    await scrollCenter(tester, find.text('Stock In recorded'));
+    expect(find.text('Stock In recorded'), findsOneWidget);
+    expect(
+      find.textContaining('Canned Food Variety Pack: +5 pack'),
+      findsOneWidget,
+    );
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(StockManagementPage), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(InventoryPage), findsOneWidget);
+
+    await tester.tap(find.text('Alerts'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertsPage), findsOneWidget);
+    expect(find.byTooltip('Open notifications'), findsOneWidget);
+
+    final alertBannerLink =
+        find.text('Stocka updates and expiry reminders');
+    await scrollCenter(tester, alertBannerLink);
+    await tester.tap(alertBannerLink);
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsPage), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertsPage), findsOneWidget);
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    final profileLink = find.text('Notifications');
+    await scrollCenter(tester, profileLink);
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsPage), findsOneWidget);
   });
 }

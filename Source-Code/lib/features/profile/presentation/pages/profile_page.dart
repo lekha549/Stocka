@@ -11,6 +11,7 @@ import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/theme_mode_button.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../inventory/presentation/controllers/inventory_controller.dart';
+import '../../../inventory/presentation/pages/notifications_page.dart';
 import '../../../inventory/presentation/pages/stock_management_page.dart';
 import '../../../settings/presentation/pages/settings_page.dart';
 import '../../../splash/presentation/pages/splash_page.dart';
@@ -176,6 +177,14 @@ class ProfilePage extends StatelessWidget {
                               ),
                             ),
                           ),
+                        ),
+                        const Divider(height: 1),
+                        _ProfileLink(
+                          icon: Icons.notifications_active_outlined,
+                          title: 'Notifications',
+                          subtitle: 'Stocka updates and expiry reminders',
+                          onTap: () =>
+                              NotificationsPage.open(context, controller),
                         ),
                         const Divider(height: 1),
                         _ProfileLink(

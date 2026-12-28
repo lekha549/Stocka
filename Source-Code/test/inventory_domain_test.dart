@@ -13,6 +13,7 @@ import 'package:stocka/features/inventory/domain/entities/expiry_alert.dart';
 import 'package:stocka/features/inventory/domain/entities/product.dart';
 import 'package:stocka/features/inventory/domain/entities/stock_alert.dart';
 import 'package:stocka/features/inventory/domain/entities/stock_movement.dart';
+import 'package:stocka/features/inventory/domain/entities/stocka_notification.dart';
 import 'package:stocka/features/inventory/domain/usecases/get_inventory_summary.dart';
 
 void main() {
@@ -863,6 +864,337 @@ void main() {
       expect(controller.expiryAlertsForProduct(mutedId), isEmpty);
       await controller.clearResolvedExpiryAlerts();
       expect(controller.expiryAlerts.every((a) => !a.isResolved), isTrue);
+    });
+  });
+
+  group('Stocka notifications and expiry reminders', () {
+    DateTime midnightToday() {
+      final now = DateTime.now();
+      return DateTime(now.year, now.month, now.day);
+    }
+
+    Product sampleProduct(String id, DateTime? expiry) {
+      final today = midnightToday();
+      return Product(
+        id: id,
+        name: 'Notified $id',
+        sku: 'NTF-$id',
+        category: 'Food',
+        quantity: 30,
+        reorderLevel: 5,
+        unitPrice: 12,
+        unit: 'pcs',
+        expiryDate: expiry,
+        updatedAt: today,
+      );
+    }
+
+    test('StockaNotification serializes and maps categories and labels', () {
+      final now = DateTime(2026, 12, 28, 19, 30);
+      final n = StockaNotification(
+        id: 'n1',
+        type: StockaNotificationType.expiryReminder,
+        title: 'Expiry reminder',
+        body: 'Sample body',
+        createdAt: now,
+        productId: 'prd-001',
+        dedupeKey: 'key-1',
+      );
+      expect(n.isRead, isFalse);
+      expect(n.category, StockaNotificationCategory.expiryReminder);
+      expect(n.type.label, 'Expiry Reminder');
+      expect(n.category.label, 'Expiry Reminder');
+      expect(n.category.pluralLabel, 'Expiry Reminders');
+
+      final restored = StockaNotification.fromJson(n.toJson());
+      expect(restored.id, 'n1');
+      expect(restored.type, StockaNotificationType.expiryReminder);
+      expect(restored.title, 'Expiry reminder');
+      expect(restored.body, 'Sample body');
+      expect(restored.createdAt, now);
+      expect(restored.productId, 'prd-001');
+      expect(restored.dedupeKey, 'key-1');
+      expect(restored.isRead, isFalse);
+
+      final read = restored.copyWith(isRead: true);
+      expect(read.isRead, isTrue);
+      expect(StockaNotification.fromJson(read.toJson()).isRead, isTrue);
+
+      for (final type in [
+        StockaNotificationType.expiryReminder,
+        StockaNotificationType.expiresToday,
+        StockaNotificationType.itemExpired,
+      ]) {
+        expect(type.category, StockaNotificationCategory.expiryReminder);
+      }
+      for (final type in [
+        StockaNotificationType.productAdded,
+        StockaNotificationType.productUpdated,
+        StockaNotificationType.productDeleted,
+        StockaNotificationType.stockIn,
+        StockaNotificationType.stockOut,
+        StockaNotificationType.lowStock,
+      ]) {
+        expect(type.category, StockaNotificationCategory.stockaUpdate);
+        expect(type.label, isNotEmpty);
+      }
+
+      final fallback = StockaNotification.fromJson({'type': 'unknown-type'});
+      expect(fallback.type, StockaNotificationType.productUpdated);
+    });
+
+    test('initial load creates expiry reminders once without popups or updates', () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = await ServiceLocator.createInventoryController();
+      await controller.loadAll();
+
+      expect(controller.notifications.length, 3);
+      expect(controller.stockaUpdateNotifications, isEmpty);
+      expect(controller.expiryReminderNotifications.length, 3);
+      expect(controller.unreadNotificationCount, 3);
+      expect(controller.unreadExpiryReminderCount, 3);
+      expect(controller.unreadStockaUpdateCount, 0);
+      expect(controller.pendingAlertNotice, isNull);
+      expect(controller.pendingExpiryAlertNotice, isNull);
+
+      final productIds = controller.notifications
+          .map((n) => n.productId)
+          .toSet();
+      expect(productIds, {'prd-001', 'prd-004', 'prd-007'});
+      expect(
+        controller.expiryReminderNotifications
+            .where((n) => n.type == StockaNotificationType.itemExpired)
+            .length,
+        2,
+      );
+      expect(
+        controller.expiryReminderNotifications
+            .where((n) => n.type == StockaNotificationType.expiryReminder)
+            .single
+            .body,
+        contains('expires in 12 days'),
+      );
+
+      await controller.loadAll();
+      await controller.loadAll();
+      expect(controller.notifications.length, 3);
+      expect(await controller.refreshExpiryReminders(), 0);
+
+      await controller.setExpiryReminderLeadDays(7);
+      expect(controller.expiryReminderLeadDays, 7);
+      expect(controller.notifications.length, 3);
+
+      await controller.setExpiryReminderLeadDays(30);
+      expect(controller.expiryReminderLeadDays, 30);
+      expect(controller.notifications.length, 4);
+      expect(controller.notifications.first.productId, 'prd-002');
+      expect(controller.notifications.first.type, StockaNotificationType.expiryReminder);
+      expect(controller.notifications.first.body, contains('expires in 24 days'));
+
+      await controller.setExpiryReminderLeadDays(0);
+      expect(controller.expiryReminderLeadDays, 30);
+      expect(await controller.refreshExpiryReminders(), 0);
+    });
+
+    test('records Stocka add, edit, stock in/out, low stock and delete notifications', () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = await ServiceLocator.createInventoryController();
+      await controller.loadAll();
+      final today = midnightToday();
+
+      final created = await controller.saveProduct(
+        sampleProduct('u1', today.add(const Duration(days: 5))),
+      );
+      expect(created, isNotNull);
+      expect(controller.notifications.first.type, StockaNotificationType.productAdded);
+      expect(controller.notifications.first.title, 'New item added');
+      expect(controller.notifications.first.body, contains('Notified u1'));
+      expect(controller.notifications.first.body, contains('30 pcs'));
+      expect(controller.stockaUpdateNotifications.length, 1);
+      expect(controller.unreadStockaUpdateCount, 1);
+
+      final err = await controller.adjustStock(
+        productId: 'u1',
+        type: MovementType.stockOut,
+        amount: 27,
+        reason: 'Order dispatch',
+      );
+      expect(err, isNull);
+      final stockOutNotif = controller.notifications.firstWhere(
+        (n) => n.type == StockaNotificationType.stockOut,
+      );
+      expect(stockOutNotif.body, contains('Notified u1'));
+      expect(stockOutNotif.body, contains('-27 pcs'));
+      expect(stockOutNotif.body, contains('Order dispatch'));
+      expect(stockOutNotif.body, contains('Balance: 3 pcs'));
+      expect(
+        controller.notifications.any(
+          (n) =>
+              n.productId == 'u1' &&
+              n.type == StockaNotificationType.lowStock,
+        ),
+        isTrue,
+      );
+
+      await controller.adjustStock(
+        productId: 'u1',
+        type: MovementType.stockIn,
+        amount: 10,
+      );
+      final stockInNotif = controller.notifications.firstWhere(
+        (n) => n.type == StockaNotificationType.stockIn,
+      );
+      expect(stockInNotif.title, 'Stock In recorded');
+      expect(stockInNotif.body, contains('+10 pcs'));
+      expect(stockInNotif.body, contains('Balance: 13 pcs'));
+
+      final renamed = await controller.saveProduct(
+        created!.copyWith(
+          name: 'Notified u1 Pro',
+          expiryDate: today.add(const Duration(days: 2)),
+        ),
+      );
+      final updateNotif = controller.notifications.firstWhere(
+        (n) => n.type == StockaNotificationType.productUpdated,
+      );
+      expect(updateNotif.body, contains('name changed to Notified u1 Pro'));
+      expect(updateNotif.body, contains('expiry date changed to'));
+
+      await controller.saveProduct(
+        renamed!.copyWith(expiryDate: today),
+      );
+      expect(
+        controller.notifications.any(
+          (n) =>
+              n.productId == 'u1' &&
+              n.type == StockaNotificationType.expiresToday &&
+              n.body.contains('expires today'),
+        ),
+        isTrue,
+      );
+
+      await controller.setStockaUpdatesNotificationsEnabled(false);
+      expect(controller.stockaUpdatesNotificationsEnabled, isFalse);
+      final updatesBeforeMute = controller.stockaUpdateNotifications.length;
+      await controller.adjustStock(
+        productId: 'u1',
+        type: MovementType.stockIn,
+        amount: 1,
+      );
+      expect(
+        controller.stockaUpdateNotifications.length,
+        updatesBeforeMute,
+      );
+
+      await controller.setStockaUpdatesNotificationsEnabled(true);
+      expect(controller.stockaUpdatesNotificationsEnabled, isTrue);
+      final deleted = await controller.deleteProduct('u1');
+      expect(deleted, isTrue);
+      expect(controller.findById('u1'), isNull);
+      final deletedNotif = controller.notifications.firstWhere(
+        (n) => n.type == StockaNotificationType.productDeleted,
+      );
+      expect(deletedNotif.body, contains('Notified u1 Pro'));
+      expect(deletedNotif.body, contains('removed from inventory'));
+
+      final reloaded = await ServiceLocator.createInventoryController();
+      await reloaded.loadAll();
+      expect(reloaded.notifications.length, controller.notifications.length);
+      expect(
+        reloaded.notifications.any((n) => n.id == deletedNotif.id),
+        isTrue,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getBool(AppConstants.stockaUpdateNotificationsEnabledKey),
+        isTrue,
+      );
+    });
+
+    test('expiry reminder stages, toggles, read, dismiss and clear behavior', () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = await ServiceLocator.createInventoryController();
+      await controller.loadAll();
+      final today = midnightToday();
+
+      await controller.setExpiryRemindersEnabled(false);
+      expect(controller.expiryRemindersEnabled, isFalse);
+      final remindersWhileOff = controller.expiryReminderNotifications.length;
+      await controller.saveProduct(
+        sampleProduct('m1', today.add(const Duration(days: 2))),
+      );
+      expect(
+        controller.expiryReminderNotifications.length,
+        remindersWhileOff,
+      );
+      expect(await controller.refreshExpiryReminders(), 0);
+
+      await controller.setExpiryRemindersEnabled(true);
+      expect(controller.expiryRemindersEnabled, isTrue);
+      expect(
+        controller.expiryReminderNotifications.length,
+        greaterThan(remindersWhileOff),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getBool(AppConstants.expiryRemindersEnabledKey),
+        isTrue,
+      );
+
+      final firstUnread = controller.notifications.first;
+      await controller.markNotificationRead(firstUnread.id);
+      expect(
+        controller.notifications
+            .firstWhere((n) => n.id == firstUnread.id)
+            .isRead,
+        isTrue,
+      );
+      expect(controller.unreadNotificationCount, lessThan(controller.notifications.length));
+
+      await controller.markAllNotificationsRead(
+        category: StockaNotificationCategory.expiryReminder,
+      );
+      for (final n in controller.expiryReminderNotifications) {
+        expect(n.isRead, isTrue);
+      }
+
+      await controller.markAllNotificationsRead();
+      expect(controller.unreadNotificationCount, 0);
+
+      final dismissed = controller.expiryReminderNotifications.first;
+      await controller.dismissNotification(dismissed.id);
+      expect(
+        controller.notifications.any((n) => n.id == dismissed.id),
+        isFalse,
+      );
+      await controller.loadAll();
+      expect(
+        controller.notifications.any((n) => n.id == dismissed.id),
+        isFalse,
+      );
+      expect(
+        controller.notifications.any(
+          (n) => n.dedupeKey == dismissed.dedupeKey,
+        ),
+        isFalse,
+      );
+
+      await controller.clearReadNotifications();
+      expect(controller.notifications.where((n) => n.isRead), isEmpty);
+
+      await controller.addStockaNotification(
+        type: StockaNotificationType.productUpdated,
+        title: 'Custom Stocka notice',
+        body: 'System maintenance completed',
+      );
+      expect(controller.notifications.first.title, 'Custom Stocka notice');
+      expect(controller.unreadNotificationCount, 1);
+
+      await controller.clearAllNotifications();
+      expect(controller.notifications, isEmpty);
+      await controller.loadAll();
+      expect(controller.notifications, isEmpty);
+      expect(await controller.refreshExpiryReminders(), 0);
     });
   });
 
