@@ -11,8 +11,12 @@ class AppConstants {
   static const String movementsStorageKey = 'stocka_movements_v1';
   static const String themeModeStorageKey = 'stocka_theme_mode_v1';
   static const String seededStorageKey = 'stocka_seeded_v1';
+  static const String rememberedEmailKey = 'stocka_remembered_email_v1';
+  static const String rememberMeKey = 'stocka_remember_me_v1';
+  static const String activeUserEmailKey = 'stocka_active_user_email_v1';
 
   // Bundled offline-first visual assets
+  static const String splashBgAsset = 'assets/images/splash_bg.jpg';
   static const String dashboardHeroAsset = 'assets/images/dashboard_hero.jpg';
   static const String inventoryBannerAsset = 'assets/images/inventory_banner.jpg';
   static const String activityBannerAsset = 'assets/images/activity_banner.jpg';

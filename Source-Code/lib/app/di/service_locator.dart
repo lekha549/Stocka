@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/auth/data/repositories/auth_local_repository.dart';
+import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/inventory/data/datasources/inventory_local_datasource.dart';
 import '../../features/inventory/data/repositories/inventory_repository_impl.dart';
 import '../../features/inventory/domain/usecases/adjust_stock.dart';
@@ -31,5 +33,12 @@ class ServiceLocator {
       adjustStock: AdjustStock(repository),
       getSummary: const GetInventorySummary(),
     );
+  }
+
+  static Future<AuthController> createAuthController({
+    SharedPreferences? sharedPreferences,
+  }) async {
+    final prefs = sharedPreferences ?? await SharedPreferences.getInstance();
+    return AuthController(AuthLocalRepository(prefs));
   }
 }

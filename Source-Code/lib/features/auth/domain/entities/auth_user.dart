@@ -1,0 +1,10 @@
+/// Lightweight domain entity representing the signed-in Stocka user session.
+class AuthUser {
+  const AuthUser({
+    required this.email,
+    required this.displayName,
+  });
+
+  final String email;
+  final String displayName;
+}

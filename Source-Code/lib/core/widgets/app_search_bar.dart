@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../constants/app_constants.dart';
 import '../theme/app_colors.dart';
+import 'stocka_logo_mark.dart';
 
 /// Soft rounded search field with subtle blue shadow and clear button.
 class AppSearchBar extends StatelessWidget {
@@ -66,32 +67,13 @@ class AppSearchBar extends StatelessWidget {
   }
 }
 
-/// Convenience widget wrapping section title and optional pill action button.
+/// Compact brand badge reusing Stocka's custom isometric inventory box logo.
 class AppBrandBadge extends StatelessWidget {
   const AppBrandBadge({super.key, this.size = 34});
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        gradient: AppColors.heroGradientLight,
-        borderRadius: BorderRadius.circular(size * 0.30),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x331565D8),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Icon(
-        Icons.inventory_2_rounded,
-        color: Colors.white,
-        size: size * 0.54,
-      ),
-    );
+    return StockaLogoMark(size: size);
   }
 }

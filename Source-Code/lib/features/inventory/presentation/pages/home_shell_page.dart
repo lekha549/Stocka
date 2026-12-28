@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/widgets/responsive_layout.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../settings/presentation/pages/settings_page.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
@@ -15,9 +16,11 @@ class HomeShellPage extends StatefulWidget {
   const HomeShellPage({
     super.key,
     required this.controller,
+    required this.authController,
   });
 
   final InventoryController controller;
+  final AuthController authController;
 
   @override
   State<HomeShellPage> createState() => _HomeShellPageState();
@@ -59,6 +62,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       _ => SettingsPage(
           key: const ValueKey('tab-settings'),
           controller: controller,
+          authController: widget.authController,
         ),
     };
   }

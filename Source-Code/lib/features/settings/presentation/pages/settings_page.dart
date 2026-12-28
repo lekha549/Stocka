@@ -9,16 +9,20 @@ import '../../../../core/widgets/app_search_bar.dart';
 import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../inventory/presentation/controllers/inventory_controller.dart';
+import '../../../splash/presentation/pages/splash_page.dart';
 
 /// Preferences, blue-white theme mode switcher, local storage controls, and brand artwork.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
     super.key,
     required this.controller,
+    required this.authController,
   });
 
   final InventoryController controller;
+  final AuthController authController;
 
   Future<void> _confirmAction({
     required BuildContext context,
@@ -248,6 +252,64 @@ class SettingsPage extends StatelessWidget {
                           leading: AppBrandBadge(size: 38),
                           title: Text(AppStrings.appName),
                           subtitle: Text(AppStrings.appTagline),
+                        ),
+                        const Divider(),
+                        ListTile(
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? theme.colorScheme.primaryContainer
+                                  : AppColors.softBlueWash,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              Icons.person_outline_rounded,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          title: Text(
+                            authController.currentUser?.displayName ??
+                                'Signed in',
+                          ),
+                          subtitle: Text(
+                            authController.currentUser?.email ?? '',
+                          ),
+                          trailing: TextButton.icon(
+                            onPressed: () => authController.signOut(),
+                            icon: const Icon(Icons.logout_rounded, size: 18),
+                            label: const Text('Sign Out'),
+                          ),
+                        ),
+                        const Divider(),
+                        ListTile(
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? theme.colorScheme.primaryContainer
+                                  : AppColors.softBlueWash,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              Icons.play_circle_outline_rounded,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          title: const Text('Preview Splash Screen'),
+                          subtitle: const Text(
+                            'Replay the Stocka launch animation',
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (routeContext) => SplashPage(
+                                isPreview: true,
+                                onFinished: () =>
+                                    Navigator.of(routeContext).pop(),
+                              ),
+                            ),
+                          ),
                         ),
                         const Divider(),
                         ListTile(

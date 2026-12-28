@@ -3,7 +3,7 @@ class AppStrings {
   const AppStrings._();
 
   static const String appName = 'Stocka';
-  static const String appTagline = 'Smart offline inventory & stock control';
+  static const String appTagline = 'Smart Inventory, Safer Communities';
 
   // Navigation labels
   static const String navDashboard = 'Dashboard';

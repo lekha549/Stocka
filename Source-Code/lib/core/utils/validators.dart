@@ -47,4 +47,27 @@ class Validators {
     }
     return null;
   }
+
+  static String? email(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'Email address is required';
+    }
+    final emailPattern = RegExp(r'^[\w.+-]+@[\w-]+\.[\w.-]{2,}$');
+    if (!emailPattern.hasMatch(trimmed)) {
+      return 'Enter a valid email address';
+    }
+    return null;
+  }
+
+  static String? password(String? value, {int minLength = 6}) {
+    final raw = value ?? '';
+    if (raw.isEmpty) {
+      return 'Password is required';
+    }
+    if (raw.length < minLength) {
+      return 'Password must be at least $minLength characters';
+    }
+    return null;
+  }
 }

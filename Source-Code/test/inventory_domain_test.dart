@@ -135,6 +135,11 @@ void main() {
       expect(Validators.positiveInt('3'), isNull);
       expect(Validators.nonNegativeDouble('abc'), isNotNull);
       expect(Validators.nonNegativeDouble('9.99'), isNull);
+      expect(Validators.email(''), isNotNull);
+      expect(Validators.email('bad-email'), isNotNull);
+      expect(Validators.email('alex@stocka.app'), isNull);
+      expect(Validators.password('123'), isNotNull);
+      expect(Validators.password('secret123'), isNull);
     });
   });
 }
