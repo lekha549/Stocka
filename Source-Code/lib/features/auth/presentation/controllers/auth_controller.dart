@@ -56,6 +56,7 @@ class AuthController extends ChangeNotifier {
   Future<AuthUser> signUp({
     required String fullName,
     required String email,
+    required String phone,
     required String password,
   }) async {
     _isBusy = true;
@@ -64,6 +65,7 @@ class AuthController extends ChangeNotifier {
       await Future<void>.delayed(const Duration(milliseconds: 350));
       final user = await _repository.signIn(
         email: email,
+        phone: phone,
         rememberMe: true,
         displayName: fullName,
       );

@@ -140,6 +140,9 @@ void main() {
       expect(Validators.email('alex@stocka.app'), isNull);
       expect(Validators.password('123'), isNotNull);
       expect(Validators.password('secret123'), isNull);
+      expect(Validators.phone(''), isNotNull);
+      expect(Validators.phone('12345'), isNotNull);
+      expect(Validators.phone('+91 98765 43210'), isNull);
     });
   });
 }

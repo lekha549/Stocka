@@ -70,4 +70,16 @@ class Validators {
     }
     return null;
   }
+
+  static String? phone(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'Phone number is required';
+    }
+    final digitsOnly = trimmed.replaceAll(RegExp(r'\D'), '');
+    if (digitsOnly.length < 10 || digitsOnly.length > 15) {
+      return 'Enter a valid phone number (10–15 digits)';
+    }
+    return null;
+  }
 }

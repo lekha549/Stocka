@@ -164,4 +164,74 @@ void main() {
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
+
+  testWidgets('SignUp screen validates all fields and registers user',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = await ServiceLocator.createInventoryController();
+    final authController = await ServiceLocator.createAuthController();
+    await controller.loadAll();
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      StockaApp(
+        controller: controller,
+        authController: authController,
+        showSplash: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Navigate from Login to Sign Up
+    await tester.tap(find.text('Sign Up'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create Account'), findsOneWidget);
+    expect(find.text('Full Name'), findsOneWidget);
+    expect(find.text('Email Address'), findsOneWidget);
+    expect(find.text('Phone Number'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Confirm Password'), findsOneWidget);
+    expect(find.text('Register'), findsOneWidget);
+
+    // Trigger empty validation
+    await tester.ensureVisible(find.text('Register'));
+    await tester.tap(find.text('Register'));
+    await tester.pumpAndSettle();
+    expect(find.text('Full name is required'), findsOneWidget);
+    expect(find.text('Phone number is required'), findsOneWidget);
+    expect(find.text('Please confirm your password'), findsOneWidget);
+
+    // Fill fields with mismatched confirm password
+    await tester.enterText(find.byType(TextFormField).at(0), 'Priya Nair');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'priya@stocka.app',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(2),
+      '+91 98765 43210',
+    );
+    await tester.enterText(find.byType(TextFormField).at(3), 'secret123');
+    await tester.enterText(find.byType(TextFormField).at(4), 'different');
+    await tester.ensureVisible(find.text('Register'));
+    await tester.tap(find.text('Register'));
+    await tester.pumpAndSettle();
+    expect(find.text('Passwords do not match'), findsOneWidget);
+
+    // Fix confirm password and register -> enters Dashboard
+    await tester.enterText(find.byType(TextFormField).at(4), 'secret123');
+    await tester.ensureVisible(find.text('Register'));
+    await tester.tap(find.text('Register'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inventory Overview'), findsOneWidget);
+    expect(authController.currentUser?.displayName, 'Priya Nair');
+    expect(authController.currentUser?.phone, '+91 98765 43210');
+  });
 }

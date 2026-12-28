@@ -14,6 +14,8 @@ class AppConstants {
   static const String rememberedEmailKey = 'stocka_remembered_email_v1';
   static const String rememberMeKey = 'stocka_remember_me_v1';
   static const String activeUserEmailKey = 'stocka_active_user_email_v1';
+  static const String activeUserPhoneKey = 'stocka_active_user_phone_v1';
+  static const String activeUserNameKey = 'stocka_active_user_name_v1';
 
   // Bundled offline-first visual assets
   static const String splashBgAsset = 'assets/images/splash_bg.jpg';

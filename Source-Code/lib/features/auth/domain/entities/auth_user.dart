@@ -3,8 +3,10 @@ class AuthUser {
   const AuthUser({
     required this.email,
     required this.displayName,
+    this.phone = '',
   });
 
   final String email;
   final String displayName;
+  final String phone;
 }

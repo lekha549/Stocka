@@ -273,7 +273,14 @@ class SettingsPage extends StatelessWidget {
                                 'Signed in',
                           ),
                           subtitle: Text(
-                            authController.currentUser?.email ?? '',
+                            [
+                              if ((authController.currentUser?.email ?? '')
+                                  .isNotEmpty)
+                                authController.currentUser!.email,
+                              if ((authController.currentUser?.phone ?? '')
+                                  .isNotEmpty)
+                                authController.currentUser!.phone,
+                            ].join(' · '),
                           ),
                           trailing: TextButton.icon(
                             onPressed: () => authController.signOut(),
