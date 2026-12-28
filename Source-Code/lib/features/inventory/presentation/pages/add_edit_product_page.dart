@@ -131,7 +131,7 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
       return;
     }
 
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(saved);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -190,6 +190,61 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit Product' : 'Add Product'),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(
+            AppConstants.spaceLg,
+            AppConstants.spaceSm,
+            AppConstants.spaceLg,
+            AppConstants.spaceMd,
+          ),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            border: Border(
+              top: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _saving
+                      ? null
+                      : () => Navigator.of(context).pop(),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  child: const Text('Cancel'),
+                ),
+              ),
+              const SizedBox(width: AppConstants.spaceMd),
+              Expanded(
+                flex: 2,
+                child: FilledButton.icon(
+                  onPressed: _saving ? null : _save,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(_isEditing
+                          ? Icons.save_outlined
+                          : Icons.check_rounded),
+                  label: Text(
+                    _isEditing ? 'Save Changes' : 'Create Product',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
       body: ResponsiveContentFrame(
         maxWidth: 720,
@@ -418,18 +473,6 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: AppConstants.spaceXl),
-              FilledButton.icon(
-                onPressed: _saving ? null : _save,
-                icon: _saving
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check_rounded),
-                label: Text(_isEditing ? 'Save Changes' : 'Create Product'),
               ),
             ],
           ),

@@ -193,6 +193,43 @@ void main() {
       all = await repo.getProducts();
       expect(all.any((p) => p.id == 'custom-1'), isFalse);
     });
+
+    test('edits product details, logs quantity changes and blocks duplicate SKU',
+        () async {
+      final products = await repo.getProducts();
+      final target = products.firstWhere((p) => p.quantity > 5);
+      final other = products.firstWhere((p) => p.id != target.id);
+
+      final updated = await repo.saveProduct(
+        target.copyWith(
+          name: 'Updated Food Crate',
+          quantity: target.quantity + 6,
+          location: 'Aisle D · Bin 9',
+          unitPrice: 19.5,
+        ),
+      );
+
+      expect(updated.name, 'Updated Food Crate');
+      expect(updated.quantity, target.quantity + 6);
+      expect(updated.location, 'Aisle D · Bin 9');
+      expect(updated.unitPrice, 19.5);
+      expect(updated.id, target.id);
+
+      final persisted = await repo.getProducts();
+      final stored = persisted.firstWhere((p) => p.id == target.id);
+      expect(stored.name, 'Updated Food Crate');
+      expect(stored.quantity, target.quantity + 6);
+
+      final movements = await repo.getMovements();
+      expect(movements.first.productId, target.id);
+      expect(movements.first.quantityChanged, 6);
+      expect(movements.first.reason, 'Updated product count');
+
+      await expectLater(
+        repo.saveProduct(target.copyWith(sku: other.sku)),
+        throwsA(isA<ValidationFailure>()),
+      );
+    });
   });
 
   group('Formatters & Validators', () {

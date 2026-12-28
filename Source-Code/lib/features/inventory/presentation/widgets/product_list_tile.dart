@@ -16,11 +16,13 @@ class ProductListTile extends StatelessWidget {
     required this.product,
     required this.onTap,
     required this.onQuickAdjust,
+    this.onEdit,
   });
 
   final Product product;
   final VoidCallback onTap;
   final VoidCallback onQuickAdjust;
+  final VoidCallback? onEdit;
 
   static IconData iconForCategory(String category) =>
       CategoryCatalog.iconFor(category);
@@ -107,18 +109,40 @@ class ProductListTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppConstants.spaceXs),
-              IconButton.filledTonal(
-                tooltip: 'Adjust stock',
-                visualDensity: VisualDensity.compact,
-                style: IconButton.styleFrom(
-                  backgroundColor: iconBg,
-                  foregroundColor: theme.colorScheme.primary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (onEdit != null) ...[
+                    IconButton(
+                      tooltip: 'Edit item',
+                      visualDensity: VisualDensity.compact,
+                      constraints:
+                          const BoxConstraints(minWidth: 34, minHeight: 34),
+                      icon: Icon(
+                        Icons.edit_outlined,
+                        size: 18,
+                        color: theme.colorScheme.primary,
+                      ),
+                      onPressed: onEdit,
+                    ),
+                    const SizedBox(width: 2),
+                  ],
+                  IconButton.filledTonal(
+                    tooltip: 'Adjust stock',
+                    visualDensity: VisualDensity.compact,
+                    constraints:
+                        const BoxConstraints(minWidth: 36, minHeight: 36),
+                    style: IconButton.styleFrom(
+                      backgroundColor: iconBg,
+                      foregroundColor: theme.colorScheme.primary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: onQuickAdjust,
+                    icon: const Icon(Icons.swap_vert_rounded, size: 18),
                   ),
-                ),
-                onPressed: onQuickAdjust,
-                icon: const Icon(Icons.swap_vert_rounded, size: 18),
+                ],
               ),
             ],
           ),

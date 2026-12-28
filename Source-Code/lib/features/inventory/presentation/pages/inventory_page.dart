@@ -398,10 +398,22 @@ class _InventoryPageState extends State<InventoryPage> {
     );
   }
 
+  void _openEdit(Product product) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AddEditProductPage(
+          controller: widget.controller,
+          existingProduct: product,
+        ),
+      ),
+    );
+  }
+
   Widget _buildTile(Product product) {
     return ProductListTile(
       product: product,
       onTap: () => _openDetail(product),
+      onEdit: () => _openEdit(product),
       onQuickAdjust: () async {
         final updated = await StockAdjustmentSheet.show(
           context: context,

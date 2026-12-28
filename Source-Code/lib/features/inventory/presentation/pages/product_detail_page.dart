@@ -9,6 +9,7 @@ import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/stock_status_badge.dart';
+import '../../domain/entities/product.dart';
 import '../../domain/entities/stock_movement.dart';
 import '../controllers/inventory_controller.dart';
 import '../widgets/product_image.dart';
@@ -61,6 +62,17 @@ class ProductDetailPage extends StatelessWidget {
     }
   }
 
+  Future<void> _openEdit(BuildContext context, Product product) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AddEditProductPage(
+          controller: controller,
+          existingProduct: product,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -87,14 +99,7 @@ class ProductDetailPage extends StatelessWidget {
               IconButton(
                 tooltip: 'Edit product',
                 icon: const Icon(Icons.edit_outlined),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => AddEditProductPage(
-                      controller: controller,
-                      existingProduct: product,
-                    ),
-                  ),
-                ),
+                onPressed: () => _openEdit(context, product),
               ),
               IconButton(
                 tooltip: 'Delete product',
@@ -127,6 +132,15 @@ class ProductDetailPage extends StatelessWidget {
                     height: 152,
                     lightOverlay: true,
                     trailing: ProductImage(product: product, size: 58),
+                  ),
+                ),
+                const SizedBox(height: AppConstants.spaceMd),
+                OutlinedButton.icon(
+                  onPressed: () => _openEdit(context, product),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Edit Item Details'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(46),
                   ),
                 ),
                 const SizedBox(height: AppConstants.spaceLg),

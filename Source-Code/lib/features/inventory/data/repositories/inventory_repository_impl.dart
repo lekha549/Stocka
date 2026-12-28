@@ -35,6 +35,17 @@ class InventoryRepositoryImpl implements InventoryRepository {
     final now = DateTime.now();
     final normalized = ProductModel.fromEntity(product.copyWith(updatedAt: now));
 
+    final duplicateSku = products.any(
+      (p) =>
+          p.id != normalized.id &&
+          p.sku.toUpperCase() == normalized.sku.toUpperCase(),
+    );
+    if (duplicateSku) {
+      throw ValidationFailure(
+        'SKU "${normalized.sku}" is already used by another item.',
+      );
+    }
+
     final existingIndex = products.indexWhere((p) => p.id == normalized.id);
     if (existingIndex >= 0) {
       final previous = products[existingIndex];

@@ -14,6 +14,7 @@ import 'package:stocka/features/inventory/presentation/pages/inventory_page.dart
 import 'package:stocka/features/inventory/presentation/widgets/inventory_filter_sheet.dart';
 import 'package:stocka/features/inventory/presentation/widgets/inventory_product_card.dart';
 import 'package:stocka/features/inventory/presentation/widgets/product_image.dart';
+import 'package:stocka/features/inventory/presentation/widgets/product_list_tile.dart';
 
 void main() {
   setUpAll(() {
@@ -572,5 +573,90 @@ void main() {
     expect(controller.filteredProducts.first.name, 'Wireless Barcode Scanner');
     controller.setSelectedCategory('Water');
     expect(controller.filteredProducts, isEmpty);
+  });
+
+  testWidgets('Edit inventory details from list and detail pages saves changes',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = await ServiceLocator.createInventoryController();
+    await controller.loadAll();
+    final target = controller.products.firstWhere(
+      (p) => p.name == 'Canned Food Variety Pack',
+    );
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: InventoryPage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    final targetTile = find.widgetWithText(
+      ProductListTile,
+      'Canned Food Variety Pack',
+    );
+    final editButton = find.descendant(
+      of: targetTile,
+      matching: find.byTooltip('Edit item'),
+    );
+    await tester.ensureVisible(editButton);
+    await tester.pumpAndSettle();
+    await tester.tap(editButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Product'), findsOneWidget);
+    expect(find.text('Save Changes'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Product Name *'),
+      'Organic Food Pack',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Quantity *'),
+      '75',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Location *'),
+      'Aisle Z · Bin 12',
+    );
+
+    final saveButton = find.widgetWithText(FilledButton, 'Save Changes');
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Product'), findsNothing);
+    final updated = controller.findById(target.id)!;
+    expect(updated.name, 'Organic Food Pack');
+    expect(updated.quantity, 75);
+    expect(updated.location, 'Aisle Z · Bin 12');
+
+    await tester.scrollUntilVisible(
+      find.text('Organic Food Pack'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Organic Food Pack'), findsOneWidget);
+
+    await tester.tap(find.text('Organic Food Pack'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Item Details'), findsOneWidget);
+    await tester.tap(find.text('Edit Item Details'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Product'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Product Name *'),
+      'Discarded Name',
+    );
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(controller.findById(target.id)!.name, 'Organic Food Pack');
+    expect(find.text('Edit Item Details'), findsOneWidget);
   });
 }
