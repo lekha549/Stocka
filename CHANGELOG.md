@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [edee5ac] - 2026-12-28 18:09:11 IST
+
+- **Progression**: `85dc006` --> `4b4d19a` --> `edee5ac`
+- **Old Commit Hash**: `85dc006` (changelog commit: `4b4d19a`)
+- **New Commit Hash**: `edee5ac`
+- **Timestamp (IST)**: `2026-12-28 18:09:11 IST`
+- **Commit Message**: `feat(inventory): add multi-field item search and category filter sheet`
+
+### Progression Summary
+Upgraded InventoryController search to multi-token matching across name, SKU, category (raw and normalized), supplier and location, with hasActiveFilters and activeFilterCount getters.
+Extended AppSearchBar with a badged filter icon button and reactive clear-search icon, and added InventoryFilterSheet with category and stock-status FilterChips plus Reset/Cancel/Apply actions.
+Added removable active-filter InputChips (search term, category, status/expired, Clear all) to InventoryPage, made InventoryPage listen directly to its controller, and added a Clear filters CTA to the filtered empty state (with optional actionIcon in EmptyStateView).
+Verified flutter analyze (0 issues) and flutter test (18/18 passed), including a widget test covering search, category filter sheet, empty results and reset.
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__18-03-35.log (167 bytes) is the newest log file, updated through 18:04:28 IST.
+It records a new session typing "PROMPT 11-SEARCH: add item search and category filters. then commit" (with minor inline backspace corrections to the capitalization of "Search").
+The typed Prompt 11 matches the committed item search improvements, category filter chips/sheet, active filter chips and explicit commit authorization.
+All Dart code and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [85dc006] - 2026-12-28 18:01:02 IST
 
 - **Progression**: `1115674` --> `292bcdb` --> `85dc006`
