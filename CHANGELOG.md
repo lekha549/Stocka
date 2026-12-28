@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [7b890a8] - 2026-12-28 17:39:30 IST
+
+- **Progression**: `ed8b648` --> `2513467` --> `7b890a8`
+- **Old Commit Hash**: `ed8b648` (changelog commit: `2513467`)
+- **New Commit Hash**: `7b890a8`
+- **Timestamp (IST)**: `2026-12-28 17:39:30 IST`
+- **Commit Message**: `feat(inventory): add item form with image upload, category, quantity, location and expiry`
+
+### Progression Summary
+Enhanced AddEditProductPage into an Add Item form with Product Image upload (gallery picker with preview, change and remove actions), Product Name, Category, Quantity, required Location and Expiry Date fields.
+Added optional imagePath to Product and ProductModel with copyWith and JSON persistence, plus image_picker dependency for cross-platform gallery selection.
+Created ProductImage widget with local file preview and category-icon fallback, and displayed uploaded photos in ProductListTile and ProductDetailPage alongside location and expiry details.
+Fixed narrow-width dropdown overflow with isExpanded, and verified flutter analyze (0 issues) and flutter test (14/14 passed).
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__17-10-11.log (1,009 bytes) is the newest log file, updated through 17:36:42 IST; it records typing Prompt 9 and a draft of Prompt 10.
+Prompt 8 is recorded in the earlier log setup/keylogger/Windows/logs/2026-12-28__15-00-00.log (1,263 bytes, updated 15:59:35 IST), requesting an add item form with name, category, quantity, location, expiry date and image upload followed by `then commit`.
+The typed Prompt 8 request matches the committed form fields, gallery image upload, persisted imagePath and new domain/widget tests.
+All Dart implementation and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [ed8b648] - 2026-12-28 15:54:25 IST
 
 - **Progression**: `4995e94` --> `830956a` --> `ed8b648`
