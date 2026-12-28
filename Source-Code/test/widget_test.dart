@@ -129,18 +129,31 @@ void main() {
     expect(find.text('Wireless Barcode Scanner'), findsOneWidget);
     expect(find.text('USB-C Fast Charger 65W'), findsNothing);
 
-    // Switch to Activity tab
-    await tester.tap(find.text('Activity'));
+    // Switch to Alerts tab
+    await tester.tap(find.text('Alerts'));
     await tester.pumpAndSettle();
-    expect(find.text('Movement History'), findsOneWidget);
+    expect(find.text('Alerts & Warnings'), findsOneWidget);
+    expect(find.text('Expired'), findsWidgets);
     expect(find.byType(Image), findsAtLeastNWidgets(1));
 
-    // Switch to Settings tab
-    await tester.tap(find.text('Settings'));
+    // Switch to Safety Guide tab
+    await tester.tap(find.text('Safety Guide'));
     await tester.pumpAndSettle();
-    expect(find.text('Workspace Settings'), findsOneWidget);
+    expect(find.text('Daily Safety Checklist'), findsOneWidget);
+    expect(find.text('Safe Handling'), findsOneWidget);
+    expect(find.byType(Image), findsAtLeastNWidgets(1));
+
+    // Switch to Profile tab
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Account Details'), findsOneWidget);
     expect(find.text('Sign Out'), findsOneWidget);
     expect(find.byType(Image), findsAtLeastNWidgets(1));
+
+    // Return to Home tab
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Inventory Overview'), findsOneWidget);
   });
 
   testWidgets('Stocka uses NavigationRail on wide tablet/desktop widths',
@@ -169,6 +182,8 @@ void main() {
 
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
+    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    expect(rail.destinations, hasLength(5));
   });
 
   testWidgets('SignUp screen validates all fields and registers user',

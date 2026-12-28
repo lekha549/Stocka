@@ -6,8 +6,11 @@ class AppStrings {
   static const String appTagline = 'Smart Inventory, Safer Communities';
 
   // Navigation labels
-  static const String navDashboard = 'Dashboard';
+  static const String navHome = 'Home';
   static const String navInventory = 'Inventory';
+  static const String navAlerts = 'Alerts';
+  static const String navSafety = 'Safety Guide';
+  static const String navProfile = 'Profile';
   static const String navMovements = 'Activity';
   static const String navSettings = 'Settings';
 

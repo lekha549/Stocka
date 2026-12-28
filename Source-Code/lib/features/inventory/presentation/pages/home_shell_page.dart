@@ -3,15 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/widgets/responsive_layout.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
-import '../../../settings/presentation/pages/settings_page.dart';
+import '../../../profile/presentation/pages/profile_page.dart';
+import '../../../safety/presentation/pages/safety_guide_page.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
 import 'add_edit_product_page.dart';
+import 'alerts_page.dart';
 import 'dashboard_page.dart';
 import 'inventory_page.dart';
 import 'movements_page.dart';
 
-/// Responsive navigation shell with smooth animated tab transitions.
 class HomeShellPage extends StatefulWidget {
   const HomeShellPage({
     super.key,
@@ -37,6 +38,14 @@ class _HomeShellPageState extends State<HomeShellPage> {
     );
   }
 
+  void _openMovements() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MovementsPage(controller: widget.controller),
+      ),
+    );
+  }
+
   void _goToInventory({StockStatus? statusFilter, bool expiredOnly = false}) {
     if (expiredOnly) {
       widget.controller.setExpiredOnly(true);
@@ -50,23 +59,28 @@ class _HomeShellPageState extends State<HomeShellPage> {
     final controller = widget.controller;
     return switch (_selectedIndex) {
       0 => DashboardPage(
-          key: const ValueKey('tab-dashboard'),
+          key: const ValueKey('tab-home'),
           controller: controller,
           onNavigateToInventory: _goToInventory,
-          onNavigateToMovements: () => setState(() => _selectedIndex = 2),
+          onNavigateToMovements: _openMovements,
         ),
       1 => InventoryPage(
           key: const ValueKey('tab-inventory'),
           controller: controller,
         ),
-      2 => MovementsPage(
-          key: const ValueKey('tab-movements'),
+      2 => AlertsPage(
+          key: const ValueKey('tab-alerts'),
           controller: controller,
         ),
-      _ => SettingsPage(
-          key: const ValueKey('tab-settings'),
+      3 => SafetyGuidePage(
+          key: const ValueKey('tab-safety'),
+          controller: controller,
+        ),
+      _ => ProfilePage(
+          key: const ValueKey('tab-profile'),
           controller: controller,
           authController: widget.authController,
+          onOpenSafetyGuide: () => setState(() => _selectedIndex = 3),
         ),
     };
   }
@@ -103,84 +117,111 @@ class _HomeShellPageState extends State<HomeShellPage> {
           )
         : null;
 
-    if (useRail) {
-      return Scaffold(
-        body: Row(
-          children: [
-            NavigationRail(
-              selectedIndex: _selectedIndex,
-              extended: extendRail,
-              onDestinationSelected: (index) =>
-                  setState(() => _selectedIndex = index),
-              leading: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: FloatingActionButton(
-                  heroTag: 'rail_add_fab',
-                  tooltip: AppStrings.addProduct,
-                  onPressed: _openAddProduct,
-                  child: const Icon(Icons.add_rounded),
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final alertCount = widget.controller.summary.alertCount;
+        final alertIcon = Badge(
+          isLabelVisible: alertCount > 0,
+          label: Text('$alertCount'),
+          child: const Icon(Icons.notifications_outlined),
+        );
+        final selectedAlertIcon = Badge(
+          isLabelVisible: alertCount > 0,
+          label: Text('$alertCount'),
+          child: const Icon(Icons.notifications_rounded),
+        );
+
+        if (useRail) {
+          return Scaffold(
+            body: Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: _selectedIndex,
+                  extended: extendRail,
+                  onDestinationSelected: (index) =>
+                      setState(() => _selectedIndex = index),
+                  leading: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: FloatingActionButton(
+                      heroTag: 'rail_add_fab',
+                      tooltip: AppStrings.addProduct,
+                      onPressed: _openAddProduct,
+                      child: const Icon(Icons.add_rounded),
+                    ),
+                  ),
+                  destinations: [
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home_rounded),
+                      label: Text(AppStrings.navHome),
+                    ),
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.inventory_2_outlined),
+                      selectedIcon: Icon(Icons.inventory_2_rounded),
+                      label: Text(AppStrings.navInventory),
+                    ),
+                    NavigationRailDestination(
+                      icon: alertIcon,
+                      selectedIcon: selectedAlertIcon,
+                      label: const Text(AppStrings.navAlerts),
+                    ),
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.shield_outlined),
+                      selectedIcon: Icon(Icons.shield_rounded),
+                      label: Text(AppStrings.navSafety),
+                    ),
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.person_outline_rounded),
+                      selectedIcon: Icon(Icons.person_rounded),
+                      label: Text(AppStrings.navProfile),
+                    ),
+                  ],
                 ),
-              ),
-              destinations: const [
-                NavigationRailDestination(
-                  icon: Icon(Icons.dashboard_outlined),
-                  selectedIcon: Icon(Icons.dashboard_rounded),
-                  label: Text(AppStrings.navDashboard),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.inventory_2_outlined),
-                  selectedIcon: Icon(Icons.inventory_2_rounded),
-                  label: Text(AppStrings.navInventory),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.swap_vert_outlined),
-                  selectedIcon: Icon(Icons.swap_vert_rounded),
-                  label: Text(AppStrings.navMovements),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  selectedIcon: Icon(Icons.settings_rounded),
-                  label: Text(AppStrings.navSettings),
-                ),
+                const VerticalDivider(width: 1),
+                Expanded(child: animatedBody),
               ],
             ),
-            const VerticalDivider(width: 1),
-            Expanded(child: animatedBody),
-          ],
-        ),
-      );
-    }
+          );
+        }
 
-    return Scaffold(
-      body: animatedBody,
-      floatingActionButton: fab,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard_rounded),
-            label: AppStrings.navDashboard,
+        return Scaffold(
+          body: animatedBody,
+          floatingActionButton: fab,
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _selectedIndex,
+            onDestinationSelected: (index) =>
+                setState(() => _selectedIndex = index),
+            destinations: [
+              const NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home_rounded),
+                label: AppStrings.navHome,
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.inventory_2_outlined),
+                selectedIcon: Icon(Icons.inventory_2_rounded),
+                label: AppStrings.navInventory,
+              ),
+              NavigationDestination(
+                icon: alertIcon,
+                selectedIcon: selectedAlertIcon,
+                label: AppStrings.navAlerts,
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.shield_outlined),
+                selectedIcon: Icon(Icons.shield_rounded),
+                label: AppStrings.navSafety,
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.person_outline_rounded),
+                selectedIcon: Icon(Icons.person_rounded),
+                label: AppStrings.navProfile,
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2_rounded),
-            label: AppStrings.navInventory,
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.swap_vert_outlined),
-            selectedIcon: Icon(Icons.swap_vert_rounded),
-            label: AppStrings.navMovements,
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: AppStrings.navSettings,
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
