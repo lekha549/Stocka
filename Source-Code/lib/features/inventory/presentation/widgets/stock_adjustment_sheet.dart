@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/validators.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/stock_movement.dart';
 import '../controllers/inventory_controller.dart';
 import 'product_image.dart';
+import 'stock_alert_banner.dart';
 
 /// Modal bottom sheet allowing quick Stock In / Stock Out adjustments.
 class StockAdjustmentSheet extends StatefulWidget {
@@ -52,6 +54,12 @@ class StockAdjustmentSheet extends StatefulWidget {
       initialType: initialType,
     );
     if (confirmed != true) return false;
+
+    final pendingAlert = controller.consumePendingAlertNotice();
+    if (pendingAlert != null) {
+      showLowStockAlertSnackBar(messenger: messenger, alert: pendingAlert);
+      return true;
+    }
 
     final updated = controller.findById(product.id);
     final related = controller.movementsForProduct(product.id);
@@ -267,6 +275,36 @@ class _StockAdjustmentSheetState extends State<StockAdjustmentSheet> {
                   ],
                 ),
               ),
+              if (!isIn &&
+                  !insufficient &&
+                  previewQty <= widget.product.reorderLevel) ...[
+                const SizedBox(height: AppConstants.spaceSm),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.notifications_active_rounded,
+                      size: 16,
+                      color: widget.controller.lowStockAlertsEnabled
+                          ? AppColors.lowStock
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: AppConstants.spaceXs),
+                    Expanded(
+                      child: Text(
+                        widget.controller.lowStockAlertsEnabled
+                            ? 'Low stock alert will trigger (reorder level: ${widget.product.reorderLevel})'
+                            : 'Automatic low stock alerts are currently turned off',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: widget.controller.lowStockAlertsEnabled
+                              ? AppColors.lowStock
+                              : theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: AppConstants.spaceSm),
               Wrap(
                 spacing: AppConstants.spaceSm,

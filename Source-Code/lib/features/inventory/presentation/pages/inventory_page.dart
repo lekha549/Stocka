@@ -434,18 +434,11 @@ class _InventoryPageState extends State<InventoryPage> {
         widget.controller,
         product,
       ),
-      onQuickAdjust: () async {
-        final updated = await StockAdjustmentSheet.show(
-          context: context,
-          product: product,
-          controller: widget.controller,
-        );
-        if (updated == true && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Updated stock for ${product.name}')),
-          );
-        }
-      },
+      onQuickAdjust: () => StockAdjustmentSheet.showAndNotify(
+        context: context,
+        product: product,
+        controller: widget.controller,
+      ),
     );
   }
 }

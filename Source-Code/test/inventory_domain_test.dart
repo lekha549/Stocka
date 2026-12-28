@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stocka/app/di/service_locator.dart';
+import 'package:stocka/core/constants/app_constants.dart';
 import 'package:stocka/core/constants/category_catalog.dart';
 import 'package:stocka/core/error/failures.dart';
 import 'package:stocka/core/utils/currency_formatter.dart';
@@ -9,6 +10,7 @@ import 'package:stocka/features/inventory/data/datasources/inventory_local_datas
 import 'package:stocka/features/inventory/data/models/product_model.dart';
 import 'package:stocka/features/inventory/data/repositories/inventory_repository_impl.dart';
 import 'package:stocka/features/inventory/domain/entities/product.dart';
+import 'package:stocka/features/inventory/domain/entities/stock_alert.dart';
 import 'package:stocka/features/inventory/domain/entities/stock_movement.dart';
 import 'package:stocka/features/inventory/domain/usecases/get_inventory_summary.dart';
 
@@ -356,6 +358,206 @@ void main() {
       expect(controller.movementSearchQuery, isEmpty);
       expect(controller.hasActiveMovementFilters, isFalse);
       expect(controller.filteredMovements.length, controller.movements.length);
+    });
+  });
+
+  group('Automatic low stock alerts', () {
+    test('trigger automatically on threshold crossing, escalate, persist and resolve',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = await ServiceLocator.createInventoryController();
+      await controller.loadAll();
+
+      final initialActive = controller.activeStockAlertCount;
+      final initialUnread = controller.unreadStockAlertCount;
+      expect(initialActive, 4);
+      expect(initialUnread, 4);
+      expect(controller.lowStockAlertsEnabled, isTrue);
+      expect(controller.pendingAlertNotice, isNull);
+
+      final target = controller.products.firstWhere(
+        (p) => p.name == 'Canned Food Variety Pack',
+      );
+
+      final out1 = await controller.adjustStock(
+        productId: target.id,
+        type: MovementType.stockOut,
+        amount: 33,
+        reason: 'Bulk order #1',
+      );
+      expect(out1, isNull);
+      expect(controller.findById(target.id)!.quantity, 15);
+      expect(controller.findById(target.id)!.status, StockStatus.lowStock);
+      expect(controller.activeStockAlertCount, initialActive + 1);
+      expect(controller.unreadStockAlertCount, initialUnread + 1);
+
+      final notice = controller.pendingAlertNotice;
+      expect(notice, isNotNull);
+      expect(notice!.productId, target.id);
+      expect(notice.type, StockAlertType.lowStock);
+      expect(notice.quantity, 15);
+      expect(notice.reorderLevel, 15);
+      expect(notice.headline, 'Low stock alert');
+      expect(notice.detail, contains('15 pack left'));
+      expect(controller.activeStockAlerts.first.productId, target.id);
+
+      final consumed = controller.consumePendingAlertNotice();
+      expect(consumed?.id, notice.id);
+      expect(controller.pendingAlertNotice, isNull);
+
+      await controller.adjustStock(
+        productId: target.id,
+        type: MovementType.stockOut,
+        amount: 5,
+        reason: 'Further sale',
+      );
+      expect(controller.activeStockAlertCount, initialActive + 1);
+      expect(controller.pendingAlertNotice, isNull);
+      expect(
+        controller
+            .activeStockAlerts
+            .firstWhere((a) => a.productId == target.id)
+            .quantity,
+        10,
+      );
+
+      await controller.adjustStock(
+        productId: target.id,
+        type: MovementType.stockOut,
+        amount: 10,
+        reason: 'Cleared remaining stock',
+      );
+      expect(controller.activeStockAlertCount, initialActive + 1);
+      final outNotice = controller.pendingAlertNotice;
+      expect(outNotice, isNotNull);
+      expect(outNotice!.type, StockAlertType.outOfStock);
+      expect(outNotice.quantity, 0);
+      expect(outNotice.headline, 'Out of stock alert');
+
+      final restarted = await ServiceLocator.createInventoryController();
+      await restarted.loadAll();
+      expect(restarted.activeStockAlertCount, initialActive + 1);
+      expect(
+        restarted
+            .activeStockAlerts
+            .firstWhere((a) => a.productId == target.id)
+            .type,
+        StockAlertType.outOfStock,
+      );
+
+      await controller.adjustStock(
+        productId: target.id,
+        type: MovementType.stockIn,
+        amount: 25,
+        reason: 'Replenishment',
+      );
+      expect(controller.activeStockAlertCount, initialActive);
+      expect(controller.pendingAlertNotice, isNull);
+      expect(
+        controller.activeStockAlerts.any((a) => a.productId == target.id),
+        isFalse,
+      );
+
+      await controller.adjustStock(
+        productId: target.id,
+        type: MovementType.stockOut,
+        amount: 16,
+        reason: 'Second wave orders',
+      );
+      expect(controller.activeStockAlertCount, initialActive + 1);
+      expect(controller.pendingAlertNotice, isNotNull);
+      final records = controller.stockAlertsForProduct(target.id);
+      expect(records.length, 2);
+      expect(records.where((a) => a.isResolved).length, 1);
+      expect(records.where((a) => !a.isResolved).length, 1);
+
+      final roundTrip = StockAlert.fromJson(notice.toJson());
+      expect(roundTrip.id, notice.id);
+      expect(roundTrip.productId, notice.productId);
+      expect(roundTrip.type, notice.type);
+      expect(roundTrip.quantity, notice.quantity);
+      expect(roundTrip.reorderLevel, notice.reorderLevel);
+      expect(roundTrip.createdAt, notice.createdAt);
+    });
+
+    test('toggle, mark read, dismiss and delete cleanup manage alerts correctly',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = await ServiceLocator.createInventoryController();
+      await controller.loadAll();
+
+      final target = controller.products.firstWhere(
+        (p) => p.name == 'Canned Food Variety Pack',
+      );
+
+      await controller.setLowStockAlertsEnabled(false);
+      expect(controller.lowStockAlertsEnabled, isFalse);
+      final disabledPrefs = await SharedPreferences.getInstance();
+      expect(
+        disabledPrefs.getBool(AppConstants.lowStockAlertsEnabledKey),
+        isFalse,
+      );
+
+      await controller.adjustStock(
+        productId: target.id,
+        type: MovementType.stockOut,
+        amount: 40,
+        reason: 'Sale while muted',
+      );
+      expect(controller.findById(target.id)!.quantity, 8);
+      expect(controller.pendingAlertNotice, isNull);
+      expect(
+        controller.activeStockAlerts.any((a) => a.productId == target.id),
+        isFalse,
+      );
+
+      await controller.setLowStockAlertsEnabled(true);
+      expect(controller.lowStockAlertsEnabled, isTrue);
+
+      final paracetamol = controller.products.firstWhere(
+        (p) => p.name == 'Paracetamol 500mg Tablets',
+      );
+      final pAlert = controller.activeStockAlerts.firstWhere(
+        (a) => a.productId == paracetamol.id,
+      );
+      await controller.markStockAlertRead(pAlert.id);
+      expect(controller.unreadStockAlertCount, controller.activeStockAlertCount - 1);
+
+      await controller.markAllStockAlertsRead();
+      expect(controller.unreadStockAlertCount, 0);
+
+      await controller.dismissStockAlert(pAlert.id);
+      expect(controller.stockAlerts.any((a) => a.id == pAlert.id), isFalse);
+      await controller.loadAll();
+      expect(controller.stockAlerts.any((a) => a.id == pAlert.id), isFalse);
+
+      await controller.clearResolvedStockAlerts();
+      expect(controller.stockAlerts.every((a) => !a.isResolved), isTrue);
+
+      final created = await controller.saveProduct(
+        Product(
+          id: 'prd-low-test',
+          name: 'Emergency Low Stock Item',
+          sku: 'LOW-9999',
+          category: 'Others',
+          quantity: 2,
+          reorderLevel: 10,
+          unitPrice: 5,
+          unit: 'pcs',
+          updatedAt: DateTime.now(),
+        ),
+      );
+      expect(created, isNotNull);
+      expect(controller.pendingAlertNotice, isNotNull);
+      expect(controller.pendingAlertNotice!.productId, created!.id);
+      expect(
+        controller.activeStockAlerts.any((a) => a.productId == created.id),
+        isTrue,
+      );
+
+      final deleted = await controller.deleteProduct(created.id);
+      expect(deleted, isTrue);
+      expect(controller.stockAlertsForProduct(created.id), isEmpty);
     });
   });
 

@@ -14,6 +14,7 @@ import '../../../../core/widgets/screen_hero_banner.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
 import '../widgets/category_image_card.dart';
+import '../widgets/stock_alert_banner.dart';
 
 /// Polished rounded form page for creating or editing an inventory SKU.
 class AddEditProductPage extends StatefulWidget {
@@ -131,8 +132,17 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
       return;
     }
 
+    final messenger = ScaffoldMessenger.of(context);
+    final pendingAlert = widget.controller.consumePendingAlertNotice();
     Navigator.of(context).pop(saved);
-    ScaffoldMessenger.of(context).showSnackBar(
+    if (pendingAlert != null) {
+      showLowStockAlertSnackBar(
+        messenger: messenger,
+        alert: pendingAlert,
+      );
+      return;
+    }
+    messenger.showSnackBar(
       SnackBar(
         content: Text(
           _isEditing ? 'Updated ${saved.name}' : 'Added ${saved.name}',

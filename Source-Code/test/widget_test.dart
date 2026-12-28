@@ -6,11 +6,13 @@ import 'package:stocka/app/app.dart';
 import 'package:stocka/app/di/service_locator.dart';
 import 'package:stocka/core/constants/app_constants.dart';
 import 'package:stocka/core/constants/app_strings.dart';
+import 'package:stocka/core/widgets/app_card.dart';
 import 'package:stocka/core/widgets/stock_status_badge.dart';
 import 'package:stocka/core/widgets/stocka_logo_mark.dart';
 import 'package:stocka/features/inventory/domain/entities/product.dart';
 import 'package:stocka/features/inventory/domain/entities/stock_movement.dart';
 import 'package:stocka/features/inventory/presentation/pages/add_edit_product_page.dart';
+import 'package:stocka/features/inventory/presentation/pages/alerts_page.dart';
 import 'package:stocka/features/inventory/presentation/pages/inventory_page.dart';
 import 'package:stocka/features/inventory/presentation/pages/product_detail_page.dart';
 import 'package:stocka/features/inventory/presentation/pages/stock_management_page.dart';
@@ -972,5 +974,209 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(StockManagementPage), findsOneWidget);
     expect(find.text('Stock In / Out'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Automatic low stock alert banner triggers on Stock Out and supports restock recovery',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      AppConstants.rememberMeKey: true,
+      AppConstants.activeUserEmailKey: 'alex@stocka.app',
+      AppConstants.rememberedEmailKey: 'alex@stocka.app',
+    });
+    final controller = await ServiceLocator.createInventoryController();
+    final authController = await ServiceLocator.createAuthController();
+    await controller.loadAll();
+    final initialActive = controller.activeStockAlertCount;
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      StockaApp(
+        controller: controller,
+        authController: authController,
+        showSplash: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Open alerts'));
+    await tester.pumpAndSettle();
+    expect(find.text('Automatic Low Stock Alerts'), findsOneWidget);
+    expect(find.text('Automatic Alerts'), findsOneWidget);
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Stock Out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select item for Stock Out'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(StockItemPickerSheet),
+        matching: find.text('Canned Food Variety Pack'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), '40');
+    await tester.pumpAndSettle();
+    expect(find.text('New balance: 8 pack'), findsOneWidget);
+    expect(
+      find.text('Low stock alert will trigger (reorder level: 15)'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirm Stock Out'));
+    await tester.pumpAndSettle();
+
+    expect(controller.findById('prd-002')!.quantity, 8);
+    expect(controller.activeStockAlertCount, initialActive + 1);
+    expect(
+      find.textContaining('Low stock alert: Canned Food Variety Pack'),
+      findsOneWidget,
+    );
+    expect(find.text('View Alerts'), findsOneWidget);
+
+    await tester.tap(find.text('View Alerts'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Automatic Low Stock Alerts'), findsOneWidget);
+    expect(controller.activeStockAlerts.first.productId, 'prd-002');
+
+    final alertDetail = find.text('8 pack left · Reorder at 15 pack');
+    await tester.ensureVisible(alertDetail);
+    await tester.pumpAndSettle();
+    expect(alertDetail, findsOneWidget);
+
+    final alertCard = find
+        .ancestor(of: alertDetail, matching: find.byType(AppCard))
+        .first;
+    final restockButton =
+        find.descendant(of: alertCard, matching: find.text('Restock'));
+    await tester.ensureVisible(restockButton);
+    await tester.pumpAndSettle();
+    await tester.tap(restockButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Confirm Stock In'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(0), '20');
+    await tester.pumpAndSettle();
+    expect(find.text('New balance: 28 pack'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirm Stock In'));
+    await tester.pumpAndSettle();
+
+    expect(controller.findById('prd-002')!.quantity, 28);
+    expect(
+      controller.activeStockAlerts.any((a) => a.productId == 'prd-002'),
+      isFalse,
+    );
+    expect(find.textContaining('Stock In: +20 pack'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Alerts page manages automatic alerts with toggle, mark read, filter and dismiss',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = await ServiceLocator.createInventoryController();
+    await controller.loadAll();
+
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: AlertsPage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Automatic Low Stock Alerts'), findsOneWidget);
+    expect(find.text('Active alerts: 4 · Unread: 4'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+
+    await tester.tap(find.text('Mark all read'));
+    await tester.pumpAndSettle();
+    expect(controller.unreadStockAlertCount, 0);
+    expect(find.text('Active alerts: 4 · Unread: 0'), findsOneWidget);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(controller.lowStockAlertsEnabled, isFalse);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(controller.lowStockAlertsEnabled, isTrue);
+
+    final pAlert = controller.activeStockAlerts.firstWhere(
+      (a) => a.productId == 'prd-005',
+    );
+    final pDetail = find.text(pAlert.detail);
+    await tester.scrollUntilVisible(
+      pDetail,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(pDetail);
+    await tester.pumpAndSettle();
+    final pCard =
+        find.ancestor(of: pDetail, matching: find.byType(AppCard)).first;
+    final dismissBtn = find.descendant(
+      of: pCard,
+      matching: find.byTooltip('Dismiss alert'),
+    );
+    await tester.ensureVisible(dismissBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(dismissBtn);
+    await tester.pumpAndSettle();
+
+    expect(controller.stockAlerts.any((a) => a.productId == 'prd-005'), isFalse);
+    expect(find.text(pAlert.detail), findsNothing);
+
+    tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .jumpTo(0);
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SegmentedButton<String>),
+        matching: find.text('All Alerts (${controller.stockAlerts.length})'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.stockAlerts.length, 3);
+
+    await controller.adjustStock(
+      productId: 'prd-002',
+      type: MovementType.stockOut,
+      amount: 38,
+      reason: 'Bulk order',
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SegmentedButton<String>),
+        matching: find.text('Active'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.activeStockAlertCount, 4);
+    expect(controller.unreadStockAlertCount, 1);
+    expect(find.text('New'), findsOneWidget);
+    final newDetail = find.text('10 pack left · Reorder at 15 pack');
+    await tester.ensureVisible(newDetail);
+    await tester.pumpAndSettle();
+    expect(newDetail, findsOneWidget);
   });
 }

@@ -33,6 +33,7 @@ class DashboardPage extends StatelessWidget {
     required this.onNavigateToInventory,
     required this.onNavigateToMovements,
     this.onNavigateToCategory,
+    this.onNavigateToAlerts,
   });
 
   final InventoryController controller;
@@ -40,6 +41,7 @@ class DashboardPage extends StatelessWidget {
       onNavigateToInventory;
   final VoidCallback onNavigateToMovements;
   final ValueChanged<String>? onNavigateToCategory;
+  final VoidCallback? onNavigateToAlerts;
 
   Map<String, int> _normalizedCategoryCounts(List<Product> products) {
     final counts = <String, int>{};
@@ -68,6 +70,22 @@ class DashboardPage extends StatelessWidget {
           ],
         ),
         actions: [
+          if (onNavigateToAlerts != null)
+            ListenableBuilder(
+              listenable: controller,
+              builder: (context, _) {
+                final unread = controller.unreadStockAlertCount;
+                return IconButton(
+                  tooltip: 'Open alerts',
+                  onPressed: onNavigateToAlerts,
+                  icon: Badge(
+                    isLabelVisible: unread > 0,
+                    label: Text('$unread'),
+                    child: const Icon(Icons.notifications_outlined),
+                  ),
+                );
+              },
+            ),
           ThemeModeButton(
             themeMode: controller.themeMode,
             onToggle: controller.toggleThemeMode,

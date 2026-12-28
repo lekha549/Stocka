@@ -12,13 +12,14 @@ import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/stock_status_badge.dart';
 import '../../../../core/widgets/theme_mode_button.dart';
 import '../../domain/entities/product.dart';
+import '../../domain/entities/stock_alert.dart';
 import '../../domain/entities/stock_movement.dart';
 import '../controllers/inventory_controller.dart';
 import '../widgets/stock_adjustment_sheet.dart';
 import 'add_edit_product_page.dart';
 import 'product_detail_page.dart';
 
-class AlertsPage extends StatelessWidget {
+class AlertsPage extends StatefulWidget {
   const AlertsPage({
     super.key,
     required this.controller,
@@ -27,7 +28,23 @@ class AlertsPage extends StatelessWidget {
   final InventoryController controller;
 
   @override
+  State<AlertsPage> createState() => _AlertsPageState();
+}
+
+class _AlertsPageState extends State<AlertsPage> {
+  String _alertFilter = 'active';
+
+  InventoryController get controller => widget.controller;
+
+  @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     final theme = Theme.of(context);
     final summary = controller.summary;
     final expired = controller.expiredProducts;
@@ -41,6 +58,9 @@ class AlertsPage extends StatelessWidget {
     final hasAlerts = expired.isNotEmpty ||
         lowStock.isNotEmpty ||
         outOfStock.isNotEmpty;
+    final feedAlerts = _alertFilter == 'active'
+        ? controller.activeStockAlerts
+        : controller.stockAlerts;
 
     return Scaffold(
       appBar: AppBar(
@@ -105,7 +125,143 @@ class AlertsPage extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: AppConstants.spaceLg),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Automatic Low Stock Alerts',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Automatically alert when an item drops to its reorder level',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppConstants.spaceSm),
+                        Switch(
+                          value: controller.lowStockAlertsEnabled,
+                          onChanged: (value) =>
+                              controller.setLowStockAlertsEnabled(value),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppConstants.spaceSm),
+                    Text(
+                      'Active alerts: ${controller.activeStockAlertCount} · Unread: ${controller.unreadStockAlertCount}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: controller.lowStockAlertsEnabled
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: AppConstants.spaceXl),
+              SectionHeader(
+                title: 'Automatic Alerts',
+                actionLabel: controller.unreadStockAlertCount > 0
+                    ? 'Mark all read'
+                    : null,
+                onAction: controller.unreadStockAlertCount > 0
+                    ? () => controller.markAllStockAlertsRead()
+                    : null,
+              ),
+              const SizedBox(height: AppConstants.spaceSm),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  segments: [
+                    const ButtonSegment(
+                      value: 'active',
+                      label: Text('Active'),
+                    ),
+                    ButtonSegment(
+                      value: 'all',
+                      label: Text('All Alerts (${controller.stockAlerts.length})'),
+                    ),
+                  ],
+                  selected: {_alertFilter},
+                  onSelectionChanged: (selection) {
+                    setState(() => _alertFilter = selection.first);
+                  },
+                ),
+              ),
+              const SizedBox(height: AppConstants.spaceMd),
+              if (feedAlerts.isEmpty)
+                AppCard(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.notifications_off_outlined,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppConstants.spaceMd),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _alertFilter == 'active'
+                                  ? 'No active automatic alerts'
+                                  : 'No alert history yet',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Alerts appear here automatically when stock falls to or below an item\'s reorder level.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                ...feedAlerts.map(
+                  (alert) => Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: AppConstants.spaceSm,
+                    ),
+                    child: _buildStockAlertCard(context, alert, theme),
+                  ),
+                ),
+                if (_alertFilter == 'all' &&
+                    controller.stockAlerts.any((a) => a.isResolved))
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: controller.clearResolvedStockAlerts,
+                      child: const Text('Clear resolved'),
+                    ),
+                  ),
+              ],
+              const SizedBox(height: AppConstants.spaceLg),
               if (!hasAlerts)
                 EmptyStateView(
                   icon: Icons.verified_rounded,
@@ -121,85 +277,60 @@ class AlertsPage extends StatelessWidget {
                 )
               else ...[
                 if (expired.isNotEmpty) ...[
-                  AnimatedEntrance(
-                    delayMs: 120,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SectionHeader(title: 'Expired Items (${expired.length})'),
-                        const SizedBox(height: AppConstants.spaceSm),
-                        ...expired.map(
-                          (product) => Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppConstants.spaceSm,
-                            ),
-                            child: _buildAlertCard(
-                              context,
-                              product,
-                              theme,
-                              subtitle: product.expiryDate == null
-                                  ? 'Past expiry date'
-                                  : 'Expired ${DateFormatter.shortDate(product.expiryDate!)} · ${product.quantity} ${product.unit} on hand',
-                              expired: true,
-                            ),
-                          ),
-                        ),
-                      ],
+                  SectionHeader(title: 'Expired Items (${expired.length})'),
+                  const SizedBox(height: AppConstants.spaceSm),
+                  ...expired.map(
+                    (product) => Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: AppConstants.spaceSm,
+                      ),
+                      child: _buildAlertCard(
+                        context,
+                        product,
+                        theme,
+                        subtitle: product.expiryDate == null
+                            ? 'Past expiry date'
+                            : 'Expired ${DateFormatter.shortDate(product.expiryDate!)} · ${product.quantity} ${product.unit} on hand',
+                        expired: true,
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppConstants.spaceXl),
                 ],
                 if (lowStock.isNotEmpty) ...[
-                  AnimatedEntrance(
-                    delayMs: 160,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SectionHeader(title: 'Low Stock (${lowStock.length})'),
-                        const SizedBox(height: AppConstants.spaceSm),
-                        ...lowStock.map(
-                          (product) => Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppConstants.spaceSm,
-                            ),
-                            child: _buildAlertCard(
-                              context,
-                              product,
-                              theme,
-                              subtitle:
-                                  '${product.quantity} ${product.unit} left · Reorder at ${product.reorderLevel}',
-                            ),
-                          ),
-                        ),
-                      ],
+                  SectionHeader(title: 'Low Stock (${lowStock.length})'),
+                  const SizedBox(height: AppConstants.spaceSm),
+                  ...lowStock.map(
+                    (product) => Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: AppConstants.spaceSm,
+                      ),
+                      child: _buildAlertCard(
+                        context,
+                        product,
+                        theme,
+                        subtitle:
+                            '${product.quantity} ${product.unit} left · Reorder at ${product.reorderLevel}',
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppConstants.spaceXl),
                 ],
                 if (outOfStock.isNotEmpty) ...[
-                  AnimatedEntrance(
-                    delayMs: 200,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SectionHeader(
-                            title: 'Out of Stock (${outOfStock.length})'),
-                        const SizedBox(height: AppConstants.spaceSm),
-                        ...outOfStock.map(
-                          (product) => Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppConstants.spaceSm,
-                            ),
-                            child: _buildAlertCard(
-                              context,
-                              product,
-                              theme,
-                              subtitle:
-                                  'Reorder at ${product.reorderLevel} ${product.unit} · ${product.supplier}',
-                            ),
-                          ),
-                        ),
-                      ],
+                  SectionHeader(title: 'Out of Stock (${outOfStock.length})'),
+                  const SizedBox(height: AppConstants.spaceSm),
+                  ...outOfStock.map(
+                    (product) => Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: AppConstants.spaceSm,
+                      ),
+                      child: _buildAlertCard(
+                        context,
+                        product,
+                        theme,
+                        subtitle:
+                            'Reorder at ${product.reorderLevel} ${product.unit} · ${product.supplier}',
+                      ),
                     ),
                   ),
                 ],
@@ -207,6 +338,152 @@ class AlertsPage extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildStockAlertCard(
+    BuildContext context,
+    StockAlert alert,
+    ThemeData theme,
+  ) {
+    final isOut = alert.type == StockAlertType.outOfStock;
+    final isDark = theme.brightness == Brightness.dark;
+    final accentColor = alert.isResolved
+        ? (isDark ? AppColors.inStockDark : AppColors.inStock)
+        : isOut
+            ? (isDark ? AppColors.outOfStockDark : AppColors.outOfStock)
+            : (isDark ? AppColors.lowStockDark : AppColors.lowStock);
+    final bgColor = alert.isResolved
+        ? (isDark ? AppColors.inStockBgDark : AppColors.inStockBg)
+        : isOut
+            ? (isDark ? AppColors.outOfStockBgDark : AppColors.outOfStockBg)
+            : (isDark ? AppColors.lowStockBgDark : AppColors.lowStockBg);
+    final tagLabel = alert.isResolved
+        ? 'Resolved'
+        : (alert.isRead ? alert.type.label : 'New');
+    final product = controller.findById(alert.productId);
+
+    void openDetails() {
+      controller.markStockAlertRead(alert.id);
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ProductDetailPage(
+            productId: alert.productId,
+            controller: controller,
+          ),
+        ),
+      );
+    }
+
+    return AppCard(
+      onTap: openDetails,
+      padding: const EdgeInsets.all(AppConstants.spaceMd + 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                ),
+                child: Icon(
+                  alert.isResolved
+                      ? Icons.check_circle_outline_rounded
+                      : isOut
+                          ? Icons.inventory_2_outlined
+                          : Icons.trending_down_rounded,
+                  size: 20,
+                  color: accentColor,
+                ),
+              ),
+              const SizedBox(width: AppConstants.spaceMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      alert.productName,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      alert.detail,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${DateFormatter.relative(alert.createdAt)} · ${alert.productSku}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppConstants.spaceSm),
+              _AlertTag(
+                label: tagLabel,
+                color: accentColor,
+                backgroundColor: bgColor,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.spaceSm),
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppConstants.spaceXs,
+            children: [
+              if (!alert.isResolved && product != null)
+                TextButton.icon(
+                  onPressed: () => StockAdjustmentSheet.showAndNotify(
+                    context: context,
+                    product: product,
+                    controller: controller,
+                    initialType: MovementType.stockIn,
+                  ),
+                  icon: const Icon(Icons.add_rounded, size: 16),
+                  label: const Text('Restock'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              if (!alert.isRead)
+                TextButton(
+                  onPressed: () =>
+                      controller.markStockAlertRead(alert.id),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text('Mark read'),
+                ),
+              IconButton(
+                tooltip: 'Dismiss alert',
+                onPressed: () => controller.dismissStockAlert(alert.id),
+                icon: const Icon(Icons.close_rounded, size: 20),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(40, 40),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -290,7 +567,7 @@ class AlertsPage extends StatelessWidget {
               tooltip: 'Restock item',
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.add_rounded, size: 18),
-              onPressed: () => StockAdjustmentSheet.show(
+              onPressed: () => StockAdjustmentSheet.showAndNotify(
                 context: context,
                 product: product,
                 controller: controller,
@@ -299,6 +576,36 @@ class AlertsPage extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _AlertTag extends StatelessWidget {
+  const _AlertTag({
+    required this.label,
+    required this.color,
+    required this.backgroundColor,
+  });
+
+  final String label;
+  final Color color;
+  final Color backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

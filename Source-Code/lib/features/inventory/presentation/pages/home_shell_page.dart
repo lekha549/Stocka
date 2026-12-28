@@ -7,6 +7,7 @@ import '../../../profile/presentation/pages/profile_page.dart';
 import '../../../safety/presentation/pages/safety_guide_page.dart';
 import '../../domain/entities/product.dart';
 import '../controllers/inventory_controller.dart';
+import '../widgets/stock_alert_banner.dart';
 import 'add_edit_product_page.dart';
 import 'alerts_page.dart';
 import 'dashboard_page.dart';
@@ -29,6 +30,31 @@ class HomeShellPage extends StatefulWidget {
 
 class _HomeShellPageState extends State<HomeShellPage> {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onInventoryControllerChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onInventoryControllerChanged);
+    super.dispose();
+  }
+
+  void _onInventoryControllerChanged() {
+    final alert = widget.controller.consumePendingAlertNotice();
+    if (alert == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showLowStockAlertSnackBar(
+        messenger: ScaffoldMessenger.of(context),
+        alert: alert,
+        onViewAlerts: () => setState(() => _selectedIndex = 2),
+      );
+    });
+  }
 
   void _openAddProduct() {
     Navigator.of(context).push(
@@ -67,6 +93,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
           controller: controller,
           onNavigateToInventory: _goToInventory,
           onNavigateToMovements: _openMovements,
+          onNavigateToAlerts: () => setState(() => _selectedIndex = 2),
           onNavigateToCategory: (category) {
             widget.controller.clearInventoryFilters();
             widget.controller.setSelectedCategory(category);

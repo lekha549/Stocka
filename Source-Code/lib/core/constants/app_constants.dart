@@ -9,6 +9,9 @@ class AppConstants {
   // Local persistence keys (SharedPreferences)
   static const String productsStorageKey = 'stocka_products_v1';
   static const String movementsStorageKey = 'stocka_movements_v1';
+  static const String stockAlertsStorageKey = 'stocka_stock_alerts_v1';
+  static const String lowStockAlertsEnabledKey =
+      'stocka_low_stock_alerts_enabled_v1';
   static const String themeModeStorageKey = 'stocka_theme_mode_v1';
   static const String seededStorageKey = 'stocka_seeded_v1';
   static const String rememberedEmailKey = 'stocka_remembered_email_v1';
