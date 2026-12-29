@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [708debf] - 2026-12-29 10:49:37 IST
+
+- **Progression**: `6fb9ea6` --> `1b6d395` --> `708debf`
+- **Old Commit Hash**: `6fb9ea6` (changelog commit: `1b6d395`)
+- **New Commit Hash**: `708debf`
+- **Timestamp (IST)**: 2026-12-29 10:49:37 IST
+- **Commit Message**: `ci(android): add release APK build and publishing workflow`
+
+### Progression Summary
+Attempted local `flutter build apk --release` (analyze passed), which was blocked by enforced Windows Smart App Control / Code Integrity policy ({0283ac0f-fff1-49ae-ada1-8a933130cad6}) rejecting unsigned Flutter engine binaries (`gen_snapshot.exe`, `font-subset.exe`); left host security policy unchanged.
+Added `.github/workflows/build-release-apk.yml` (JDK 21 + Flutter 3.50.3 stable, analyze, release APK build, artifact upload, GitHub Release publishing) and pushed to main.
+Triggered GitHub Actions run 52454360849, which completed with conclusion success and published `Stocka-release.apk` (57,800,082 bytes, package `com.stocka.stocka`, version 1.0.0+1, minSdk 24 / targetSdk 36, APK Signature Scheme v2 verified) to release `release-apk`.
+Downloaded the APK locally to `Releases/Stocka-release.apk` and `Source-Code/build/app/outputs/flutter-apk/app-release.apk` (also mirrored as `Stocka-release.apk`); note release is signed with Flutter's default debug certificate since no release keystore (`key.properties`) is configured.
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-29__10-01-44.log (2020 bytes) is the newest log file, updated through 2026-12-29 10:43:12 IST.
+The newest log tail shows screenshot File Explorer/VS Code activity and an unsubmitted draft in the opencode window at 10:34:46 (`Build_app_run_the_complete_stocka_flutter_appplication...`); it does not show PROMPT 25.
+The committed work matches the user-submitted PROMPT 25 request (build final Android release APK, provide its file location, push and commit). Workflow configuration and verification steps were authored by the AI assistant; manual typing consisted of prompt/draft text.
+
+---
+
 ## [6fb9ea6] - 2026-12-29 10:22:50 IST
 
 - **Progression**: `73a8b86` --> `a6f3e82` --> `6fb9ea6`
