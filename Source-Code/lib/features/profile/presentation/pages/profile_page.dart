@@ -233,7 +233,7 @@ class ProfilePage extends StatelessWidget {
               delayMs: 200,
               child: Center(
                 child: Text(
-                  '${AppStrings.appName} v${AppConstants.appVersion} · ${AppStrings.appTagline}',
+                  '${AppStrings.appName} v${AppConstants.appVersion} • ${AppStrings.appTagline}',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

@@ -1618,7 +1618,7 @@ void main() {
     await tester.tap(find.text('Check reminders now'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Expiry reminders checked · no new reminders'),
+      find.text('Expiry reminders checked - no new reminders'),
       findsOneWidget,
     );
     await tester.pump(const Duration(seconds: 5));

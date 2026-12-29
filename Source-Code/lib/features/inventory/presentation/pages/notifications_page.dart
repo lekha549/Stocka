@@ -75,7 +75,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     _showMessage(
       added > 0
           ? 'Created $added new expiry reminder${added == 1 ? '' : 's'}'
-          : 'Expiry reminders checked · no new reminders',
+          : 'Expiry reminders checked - no new reminders',
     );
   }
 

@@ -102,7 +102,8 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
 
     final quantity = int.tryParse(_quantityController.text.trim());
     final reorderLevel = int.tryParse(_reorderController.text.trim());
-    final unitPrice = double.tryParse(_priceController.text.trim());
+    final unitPrice =
+        double.tryParse(_priceController.text.trim().replaceAll(',', '.'));
     if (quantity == null ||
         quantity < 0 ||
         reorderLevel == null ||
