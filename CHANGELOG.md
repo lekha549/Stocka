@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [73a8b86] - 2026-12-29 09:45:01 IST
+
+- **Progression**: `9e7bb7d` --> `792c2da` --> `73a8b86`
+- **Old Commit Hash**: `9e7bb7d` (changelog commit: `792c2da`)
+- **New Commit Hash**: `73a8b86`
+- **Timestamp (IST)**: `2026-12-29 09:45:01 IST`
+- **Commit Message**: `fix(validation): add input validation and prevent invalid or negative values`
+
+### Progression Summary
+Strengthened shared `Validators` with length/range bounds, SKU format checks, person-name validation, and max limits for numeric fields to block malformed or out-of-range values.
+Hardened the Add/Edit Product form with input formatters and validators (name/SKU/location/supplier/notes lengths, digits-only quantity/reorder, decimal-safe non-negative price) plus a pre-save guard against invalid negative values.
+Hardened Stock In/Out adjustment input (digits-only amount, max length, reason length limit, and explicit over-removal guard) and added repository-side defensive checks rejecting negative quantity/reorder/price or missing name/SKU.
+Verified `flutter analyze` (0 issues) and full `flutter test` (49/49 passed); also tightened Sign Up name/phone field constraints.
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-29__09-00-01.log (352 bytes) is the newest log file, updated through 2026-12-29 09:39:34 IST.
+The log tail contains a Prompt 21 fragment (`_data_storage.then_commit`), Prompt 22 as `[CAPSLOCK]PROMPT_22-V[CAPSLOCK]alidation[RSHIFT];add_input_validation_and_pe[BACKSPACE]revent_invalid_or_negative_values.then_commit`, and an unsubmitted Prompt 23 draft; Prompt 20 text is not present in this newest log tail.
+The committed Prompt 22 work matches the submitted prompt (input validation and prevention of invalid/negative values). All Dart code and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [9e7bb7d] - 2026-12-28 21:13:17 IST
 
 - **Progression**: `81bba1b` --> `8b4ce16` --> `9e7bb7d`
