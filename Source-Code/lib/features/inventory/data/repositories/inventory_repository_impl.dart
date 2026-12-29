@@ -35,6 +35,22 @@ class InventoryRepositoryImpl implements InventoryRepository {
     final now = DateTime.now();
     final normalized = ProductModel.fromEntity(product.copyWith(updatedAt: now));
 
+    if (normalized.name.trim().isEmpty) {
+      throw const ValidationFailure('Product name is required.');
+    }
+    if (normalized.sku.trim().isEmpty) {
+      throw const ValidationFailure('SKU is required.');
+    }
+    if (normalized.quantity < 0) {
+      throw const ValidationFailure('Quantity cannot be negative.');
+    }
+    if (normalized.reorderLevel < 0) {
+      throw const ValidationFailure('Reorder level cannot be negative.');
+    }
+    if (normalized.unitPrice < 0) {
+      throw const ValidationFailure('Unit price cannot be negative.');
+    }
+
     final duplicateSku = products.any(
       (p) =>
           p.id != normalized.id &&

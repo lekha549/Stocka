@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/app_strings.dart';
@@ -157,16 +158,15 @@ class _SignUpPageState extends State<SignUpPage> {
                                       autofillHints: const [
                                         AutofillHints.name,
                                       ],
+                                      maxLength: 60,
                                       decoration: const InputDecoration(
                                         labelText: 'Full Name',
                                         hintText: 'Alex Morgan',
                                         prefixIcon:
                                             Icon(Icons.person_outline_rounded),
+                                        counterText: '',
                                       ),
-                                      validator: (v) => Validators.requiredText(
-                                        v,
-                                        label: 'Full name',
-                                      ),
+                                      validator: (v) => Validators.personName(v),
                                     ),
                                     const SizedBox(height: AppConstants.spaceMd),
                                     TextFormField(
@@ -191,10 +191,15 @@ class _SignUpPageState extends State<SignUpPage> {
                                       autofillHints: const [
                                         AutofillHints.telephoneNumber,
                                       ],
+                                      maxLength: 20,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.allow(RegExp(r'[0-9+()\- ]')),
+                                      ],
                                       decoration: const InputDecoration(
                                         labelText: 'Phone Number',
                                         hintText: '+91 98765 43210',
                                         prefixIcon: Icon(Icons.phone_outlined),
+                                        counterText: '',
                                       ),
                                       validator: Validators.phone,
                                     ),

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/category_catalog.dart';
@@ -99,6 +100,23 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
+    final quantity = int.tryParse(_quantityController.text.trim());
+    final reorderLevel = int.tryParse(_reorderController.text.trim());
+    final unitPrice = double.tryParse(_priceController.text.trim());
+    if (quantity == null ||
+        quantity < 0 ||
+        reorderLevel == null ||
+        reorderLevel < 0 ||
+        unitPrice == null ||
+        unitPrice < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter valid non-negative quantity, reorder level, and price.'),
+        ),
+      );
+      return;
+    }
+
     setState(() => _saving = true);
 
     final product = Product(
@@ -107,9 +125,9 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
       name: _nameController.text.trim(),
       sku: _skuController.text.trim().toUpperCase(),
       category: _category,
-      quantity: int.parse(_quantityController.text.trim()),
-      reorderLevel: int.parse(_reorderController.text.trim()),
-      unitPrice: double.parse(_priceController.text.trim()),
+      quantity: quantity,
+      reorderLevel: reorderLevel,
+      unitPrice: unitPrice,
       unit: _unit,
       supplier: _supplierController.text.trim(),
       location: _locationController.text.trim(),
@@ -322,25 +340,34 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                       TextFormField(
                         controller: _nameController,
                         textCapitalization: TextCapitalization.words,
+                        maxLength: 80,
                         decoration: const InputDecoration(
                           labelText: 'Product Name *',
                           hintText: 'e.g. Wireless Barcode Scanner',
                           prefixIcon: Icon(Icons.label_outline_rounded),
+                          counterText: '',
                         ),
-                        validator: (v) =>
-                            Validators.requiredText(v, label: 'Product name'),
+                        validator: (v) => Validators.requiredText(
+                          v,
+                          label: 'Product name',
+                          maxLength: 80,
+                        ),
                       ),
                       const SizedBox(height: AppConstants.spaceMd),
                       TextFormField(
                         controller: _skuController,
                         textCapitalization: TextCapitalization.characters,
+                        maxLength: 32,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9._-]')),
+                        ],
                         decoration: const InputDecoration(
                           labelText: 'SKU *',
                           hintText: 'FOD-2040',
                           prefixIcon: Icon(Icons.qr_code_rounded),
+                          counterText: '',
                         ),
-                        validator: (v) =>
-                            Validators.requiredText(v, label: 'SKU'),
+                        validator: Validators.sku,
                       ),
                       const SizedBox(height: AppConstants.spaceLg),
                       Align(
@@ -382,6 +409,10 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                             child: TextFormField(
                               controller: _quantityController,
                               keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(7),
+                              ],
                               decoration: const InputDecoration(
                                 labelText: 'Quantity *',
                                 prefixIcon: Icon(Icons.layers_outlined),
@@ -423,6 +454,20 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                                   const TextInputType.numberWithOptions(
                                 decimal: true,
                               ),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                                LengthLimitingTextInputFormatter(12),
+                                TextInputFormatter.withFunction((oldValue, newValue) {
+                                  final text = newValue.text;
+                                  if (text.isEmpty) return newValue;
+                                  if ('.'.allMatches(text).length > 1) return oldValue;
+                                  final dot = text.indexOf('.');
+                                  if (dot != -1 && text.length - dot - 1 > 2) {
+                                    return oldValue;
+                                  }
+                                  return newValue;
+                                }),
+                              ],
                               decoration: const InputDecoration(
                                 labelText: 'Unit Price (\$) *',
                                 hintText: '0.00',
@@ -436,6 +481,10 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                             child: TextFormField(
                               controller: _reorderController,
                               keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(7),
+                              ],
                               decoration: const InputDecoration(
                                 labelText: 'Reorder Level *',
                                 prefixIcon: Icon(Icons.flag_outlined),
@@ -452,22 +501,38 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                       TextFormField(
                         controller: _supplierController,
                         textCapitalization: TextCapitalization.words,
+                        maxLength: 60,
                         decoration: const InputDecoration(
                           labelText: 'Supplier (optional)',
                           hintText: 'e.g. VoltEdge Supply',
                           prefixIcon: Icon(Icons.local_shipping_outlined),
+                          counterText: '',
                         ),
+                        validator: (v) {
+                          final trimmed = v?.trim() ?? '';
+                          if (trimmed.isEmpty) return null;
+                          return Validators.requiredText(
+                            trimmed,
+                            label: 'Supplier',
+                            maxLength: 60,
+                          );
+                        },
                       ),
                       const SizedBox(height: AppConstants.spaceMd),
                       TextFormField(
                         controller: _locationController,
+                        maxLength: 60,
                         decoration: const InputDecoration(
                           labelText: 'Location *',
-                          hintText: 'e.g. Aisle A · Bin 4',
+                          hintText: 'e.g. Aisle A - Bin 4',
                           prefixIcon: Icon(Icons.location_on_outlined),
+                          counterText: '',
                         ),
-                        validator: (v) =>
-                            Validators.requiredText(v, label: 'Location'),
+                        validator: (v) => Validators.requiredText(
+                          v,
+                          label: 'Location',
+                          maxLength: 60,
+                        ),
                       ),
                       const SizedBox(height: AppConstants.spaceMd),
                       TextFormField(
@@ -532,11 +597,22 @@ class _AddEditProductPageState extends State<AddEditProductPage> {
                       TextFormField(
                         controller: _notesController,
                         maxLines: 3,
+                        maxLength: 200,
                         textCapitalization: TextCapitalization.sentences,
                         decoration: const InputDecoration(
                           labelText: 'Notes (optional)',
                           alignLabelWithHint: true,
+                          counterText: '',
                         ),
+                        validator: (v) {
+                          final trimmed = v?.trim() ?? '';
+                          if (trimmed.isEmpty) return null;
+                          return Validators.requiredText(
+                            trimmed,
+                            label: 'Notes',
+                            maxLength: 200,
+                          );
+                        },
                       ),
                     ],
                   ),

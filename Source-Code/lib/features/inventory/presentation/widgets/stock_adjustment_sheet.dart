@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -107,7 +108,19 @@ class _StockAdjustmentSheetState extends State<StockAdjustmentSheet> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final amount = int.parse(_amountController.text.trim());
+    final amount = int.tryParse(_amountController.text.trim());
+    if (amount == null || amount <= 0) {
+      setState(() => _errorText = 'Enter a valid quantity greater than 0.');
+      return;
+    }
+    final isIn = _type == MovementType.stockIn;
+    if (!isIn && amount > widget.product.quantity) {
+      setState(() {
+        _errorText =
+            'Cannot remove $amount ${widget.product.unit}. Only ${widget.product.quantity} available.';
+      });
+      return;
+    }
 
     setState(() {
       _submitting = true;
@@ -228,6 +241,10 @@ class _StockAdjustmentSheetState extends State<StockAdjustmentSheet> {
               TextFormField(
                 controller: _amountController,
                 keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(7),
+                ],
                 onChanged: (_) => setState(() => _errorText = null),
                 decoration: InputDecoration(
                   labelText: 'Quantity (${widget.product.unit})',
@@ -325,12 +342,22 @@ class _StockAdjustmentSheetState extends State<StockAdjustmentSheet> {
               const SizedBox(height: AppConstants.spaceMd),
               TextFormField(
                 controller: _reasonController,
+                maxLength: 120,
                 decoration: const InputDecoration(
                   labelText: 'Note / Reason (optional)',
                   hintText: 'e.g. Purchase order, customer shipment',
                   prefixIcon: Icon(Icons.notes_rounded),
+                  counterText: '',
                 ),
                 textCapitalization: TextCapitalization.sentences,
+                validator: (value) {
+                  final trimmed = value?.trim() ?? '';
+                  if (trimmed.isEmpty) return null;
+                  if (trimmed.length > 120) {
+                    return 'Reason must be 120 characters or fewer';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: AppConstants.spaceSm),
               Wrap(

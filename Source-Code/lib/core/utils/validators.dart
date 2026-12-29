@@ -2,48 +2,123 @@
 class Validators {
   const Validators._();
 
-  static String? requiredText(String? value, {String label = 'This field'}) {
-    if (value == null || value.trim().isEmpty) {
+  static String? requiredText(
+    String? value, {
+    String label = 'This field',
+    int minLength = 1,
+    int maxLength = 80,
+  }) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
       return '$label is required';
+    }
+    if (trimmed.length < minLength) {
+      return '$label must be at least $minLength characters';
+    }
+    if (trimmed.length > maxLength) {
+      return '$label must be $maxLength characters or fewer';
     }
     return null;
   }
 
-  static String? nonNegativeInt(String? value, {String label = 'Quantity'}) {
-    if (value == null || value.trim().isEmpty) {
+  static String? sku(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'SKU is required';
+    }
+    if (trimmed.length < 2) {
+      return 'SKU must be at least 2 characters';
+    }
+    if (trimmed.length > 32) {
+      return 'SKU must be 32 characters or fewer';
+    }
+    final pattern = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
+    if (!pattern.hasMatch(trimmed)) {
+      return 'SKU may use letters, numbers, . _ -';
+    }
+    return null;
+  }
+
+  static String? personName(String? value, {String label = 'Full name'}) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
       return '$label is required';
     }
-    final parsed = int.tryParse(value.trim());
+    if (trimmed.length < 2) {
+      return '$label must be at least 2 characters';
+    }
+    if (trimmed.length > 60) {
+      return '$label must be 60 characters or fewer';
+    }
+    final pattern = RegExp(r"^[A-Za-z][A-Za-z .'-]*$");
+    if (!pattern.hasMatch(trimmed)) {
+      return '$label contains invalid characters';
+    }
+    return null;
+  }
+
+  static String? nonNegativeInt(
+    String? value, {
+    String label = 'Quantity',
+    int max = 1000000,
+  }) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return '$label is required';
+    }
+    final parsed = int.tryParse(trimmed);
     if (parsed == null) {
       return 'Enter a whole number';
     }
     if (parsed < 0) {
       return '$label cannot be negative';
     }
+    if (parsed > max) {
+      return '$label cannot exceed $max';
+    }
     return null;
   }
 
-  static String? positiveInt(String? value, {String label = 'Amount'}) {
-    if (value == null || value.trim().isEmpty) {
+  static String? positiveInt(
+    String? value, {
+    String label = 'Amount',
+    int max = 1000000,
+  }) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
       return '$label is required';
     }
-    final parsed = int.tryParse(value.trim());
-    if (parsed == null || parsed <= 0) {
+    final parsed = int.tryParse(trimmed);
+    if (parsed == null) {
+      return 'Enter a whole number';
+    }
+    if (parsed <= 0) {
       return 'Enter a number greater than 0';
     }
+    if (parsed > max) {
+      return '$label cannot exceed $max';
+    }
     return null;
   }
 
-  static String? nonNegativeDouble(String? value, {String label = 'Price'}) {
-    if (value == null || value.trim().isEmpty) {
+  static String? nonNegativeDouble(
+    String? value, {
+    String label = 'Price',
+    double max = 1000000,
+  }) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
       return '$label is required';
     }
-    final parsed = double.tryParse(value.trim());
+    final parsed = double.tryParse(trimmed);
     if (parsed == null) {
       return 'Enter a valid amount';
     }
     if (parsed < 0) {
       return '$label cannot be negative';
+    }
+    if (parsed > max) {
+      return '$label cannot exceed ${max.toStringAsFixed(0)}';
     }
     return null;
   }
