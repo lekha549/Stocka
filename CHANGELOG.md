@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [9e7bb7d] - 2026-12-28 21:13:17 IST
+
+- **Progression**: `81bba1b` --> `8b4ce16` --> `9e7bb7d`
+- **Old Commit Hash**: `81bba1b` (changelog commit: `8b4ce16`)
+- **New Commit Hash**: `9e7bb7d`
+- **Timestamp (IST)**: `2026-12-28 21:13:17 IST`
+- **Commit Message**: `feat(safety): add illustrated safety guides for floods, fire, earthquake and first aid`
+
+### Progression Summary
+Added a pure-Dart `SafetyGuide` domain model and curated offline catalog for Floods, Fire, Earthquake and First Aid, each with a hero scene, summary, warning banner, emergency helpline, 6 illustrated step-by-step actions, Do/Avoid lists and an emergency kit checklist.
+Built 28 custom `CustomPainter` vector safety illustrations (hero + unique scene per step) rendered offline at any size, plus reusable `SafetyGuideCard` tiles and a `SafetyGuideDetailPage` with illustrated hero, warning/helpline callouts, step cards, Do's and Don'ts cards and an interactive kit checklist with progress.
+Enhanced `SafetyGuidePage` with an "Illustrated Safety Guides" 2x2 responsive grid that opens topic detail pages while preserving the existing Daily Safety Checklist and Safe Handling sections; verified `flutter analyze` (0 issues) and `flutter test` (49/49 passed).
+Added `test/safety_guide_test.dart` covering catalog content, topic card rendering, detail-page steps/illustrations/Do-Avoid/kit interactions, shell/Profile navigation, and wide-layout rendering.
+
+### Keylogger Report
+setup/keylogger/Windows/logs/2026-12-28__21-07-01.log (2 bytes) is the newest log file, updated through 2026-12-28 21:07:01 IST.
+Prompt 18 is recorded in setup/keylogger/Windows/logs/2026-12-28__19-00-54.log (731 bytes) on line 3 as "[CAPSLOCK]PROMPT_18-S[CAPSLOCK]afty_guide[RSHIFT];add_illustrated_saft[BACKSPACE][BACKSPACE][BACKSPACE]afety_guides_for_floods,fire,earthquake_and_first_aid.then_commit" (submitted prompt matched the committed illustrated safety guides feature; trailing backslash/backspace noise followed in the raw log).
+The newest 2-byte log contains no readable prompt text; later submitted prompts (19/20/21) were typed after the logged window captured here.
+All Dart code and tests were authored by the AI assistant; manual typing consisted of the prompt text.
+
+---
+
 ## [81bba1b] - 2026-12-28 19:49:08 IST
 
 - **Progression**: `4059502` --> `d41d725` --> `81bba1b`
